@@ -1,1 +1,0 @@
-# MediCare-Specialized-Clinic-Project
