@@ -1,0 +1,406 @@
+@model MediCare.Web.Models.PublicClinicLandingVm
+@{
+    ViewData["Title"] = Model.Settings.SeoTitle ?? Model.Settings.ClinicName;
+    ViewData["MetaDescription"] = $"{Model.Settings.ClinicName} - {Model.Settings.Address} - احجز كشفك أونلاين بسهولة.";
+    var leadDoctor = Model.Doctors.FirstOrDefault();
+    var leadService = Model.Services.FirstOrDefault();
+}
+
+@{
+    var leadDocInitial = string.IsNullOrWhiteSpace(leadDoctor?.User?.FullName) ? "M" : leadDoctor.User.FullName.Trim()[0].ToString();
+}
+<!-- 1. Asymmetric Apple-Style First-Screen Hero Composition -->
+<section class="mc-hero-v2">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <!-- Right Column (RTL) / Left Column (LTR): Editorial Copy & CTA -->
+            <div class="col-lg-6 reveal">
+                <div class="mc-hero-eyebrow">
+                    <span class="mc-hero-eyebrow-line" aria-hidden="true"></span>
+                    <span>@Model.Settings.ClinicName</span>
+                    <span class="opacity-50">•</span>
+                    <span data-i18n="hero.eyebrow_tag">رعاية طبية متخصصة</span>
+                </div>
+
+                <h1 class="mc-hero-title-v2">
+                    <span data-i18n="hero.title">صحتك تستحق رعاية أفضل.</span>
+                    <span class="mc-hero-title-muted" data-i18n="hero.subtitle_hl">وموعدًا أسهل.</span>
+                </h1>
+
+                <p class="mc-hero-desc-v2" data-i18n="hero.desc">
+                    رعاية طبية متخصصة، وأطباء تثق بهم، وتجربة حجز سهلة في خطوات بسيطة.
+                </p>
+
+                <div class="d-flex flex-wrap align-items-center gap-4">
+                    <a asp-controller="PublicClinic" asp-action="Book" class="btn btn-ap-primary mc-hero-cta-primary">
+                        <span data-i18n="hero.cta">احجز موعدك الآن</span>
+                        <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+                    </a>
+                    <a href="#pricing" class="ap-chevron-link">
+                        <span data-i18n="hero.browse">تصفح الخدمات والأسعار</span>
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </div>
+
+                <div class="mc-hero-proof">
+                    <div class="mc-hero-proof-item">
+                        <span class="mc-hero-proof-val ap-num">@Model.Doctors.Count</span>
+                        <span class="mc-hero-proof-lbl" data-i18n="hero.proof_doctors">أطباء متخصصون</span>
+                    </div>
+                    <div class="mc-hero-proof-item">
+                        <span class="mc-hero-proof-val ap-num">@Model.Services.Count</span>
+                        <span class="mc-hero-proof-lbl" data-i18n="hero.proof_services">خدمات طبية</span>
+                    </div>
+                    <div class="mc-hero-proof-item">
+                        <span class="mc-hero-proof-val">WhatsApp + QR</span>
+                        <span class="mc-hero-proof-lbl" data-i18n="hero.proof_instant">حجز بدون حساب</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Left Column (RTL) / Right Column (LTR): Coherent Art-Directed Booking Composition -->
+            <div class="col-lg-6 reveal">
+                <div class="mc-hero-showcase">
+                    <div class="mc-hero-panel">
+                        <!-- Doctor Info Header -->
+                        <div class="mc-hero-doc-bar">
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <span class="mc-hero-doc-avatar">@leadDocInitial</span>
+                                <div class="min-w-0">
+                                    <div class="fw-bold fs-6 text-truncate" style="color: var(--ap-ink);">
+                                        @(leadDoctor is not null ? $"د. {leadDoctor.User?.FullName}" : Model.Settings.ClinicName)
+                                    </div>
+                                    <div class="small text-truncate" style="color: var(--ap-ink-secondary);">
+                                        @(leadDoctor?.Specialty ?? "العيادات التخصصية")
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="mc-pill ap-num flex-shrink-0">
+                                @(leadDoctor?.SlotMinutes ?? 20) <span data-i18n="doc.minutes">دقيقة</span>
+                            </span>
+                        </div>
+
+                        <!-- Service & Fee Strip -->
+                        <div class="mc-hero-service-strip">
+                            <div>
+                                <div class="small" style="color: var(--ap-ink-tertiary);" data-i18n="hero.direct_booking">حجز مباشر</div>
+                                <div class="fw-semibold" style="color: var(--ap-ink);">@(leadService?.Name ?? "كشف طبي")</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold fs-5 ap-num" style="color: var(--ap-ink);">
+                                    @(leadService is not null ? $"{leadService.Price:N0}" : "-")
+                                    <span class="small fw-medium" style="color: var(--ap-ink-secondary);" data-i18n="price.currency">ج.م</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Refined Appointment Selection Preview -->
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-semibold" style="color: var(--ap-ink-secondary);" data-i18n="hero.slots_today">المواعيد المتاحة</span>
+                            <span class="small fw-semibold" style="color: var(--ap-blue);" data-i18n="hero.pick_slot">الموعد المختار</span>
+                        </div>
+                        <div class="mc-hero-slots-preview">
+                            <div class="mc-hero-slot-pill ap-num">10:00 ص</div>
+                            <div class="mc-hero-slot-pill active ap-num">10:20 ص</div>
+                            <div class="mc-hero-slot-pill ap-num">10:40 ص</div>
+                            <div class="mc-hero-slot-pill ap-num">11:00 ص</div>
+                        </div>
+                    </div>
+
+                    <!-- Anchored Confirmation Layer -->
+                    <div class="mc-hero-confirm-card">
+                        <span class="mc-hero-confirm-icon">
+                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="fw-bold small" style="color: var(--ap-ink);" data-i18n="hero.wa_title">تأكيد فوري عبر واتساب</div>
+                            <div class="small text-truncate" style="color: var(--ap-ink-secondary); font-size: 0.78rem;" data-i18n="hero.wa_foot">
+                                روشتة PDF موثقة برمز QR
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 2. Connected Editorial Patient Journey (How It Works) -->
+<section class="mc-journey-section" id="workflow">
+    <div class="container">
+        <div class="mc-journey-header reveal">
+            <div class="mc-journey-eyebrow">
+                <span class="mc-journey-eyebrow-line" aria-hidden="true"></span>
+                <span data-i18n="wf.eyebrow">آلية العمل</span>
+            </div>
+            <h2 class="mc-journey-heading">
+                <span data-i18n="wf.title1">من الحجز إلى الروشتة.</span>
+                <span class="mc-journey-heading-muted" data-i18n="wf.title2">تجربة طبية بلا تعقيد.</span>
+            </h2>
+            <p class="mc-journey-sub" data-i18n="wf.sub">
+                ثلاث خطوات واضحة تضمن دقة الموعد، تنظيم قائمة الانتظار، وتوثيق الوصفة الطبية.
+            </p>
+        </div>
+
+        <div class="mc-journey-grid">
+            <div class="mc-journey-track" aria-hidden="true"></div>
+
+            <!-- Stage 01: Direct Booking -->
+            <div class="mc-journey-stage reveal mc-delay-1">
+                <div class="mc-journey-node-row" aria-hidden="true">
+                    <span class="mc-journey-node"><span class="mc-journey-node-dot"></span></span>
+                </div>
+                <div class="mc-journey-card">
+                    <div>
+                        <div class="mc-journey-num ap-num">01</div>
+                        <h3 class="mc-journey-title" data-i18n="wf.s1_title">حجز مباشر بدون حساب</h3>
+                        <p class="mc-journey-desc" data-i18n="wf.s1_desc">
+                            اختر الطبيب والخدمة والتاريخ لتظهر لك المواعيد المتاحة فعلياً وفق جدول الطبيب وإجازاته دون أي خطوات تسجيل معقدة.
+                        </p>
+                    </div>
+                    <div class="mc-journey-preview">
+                        <div class="d-flex justify-content-between align-items-center small mb-2">
+                            <span class="fw-semibold" style="color: var(--ap-ink-secondary);" data-i18n="wf.s1_slots">المواعيد المتاحة</span>
+                            <span class="small ap-num" style="color: var(--ap-blue);" dir="ltr">GET /api/slots</span>
+                        </div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <span class="mc-j-slot ap-num">10:00 ص</span>
+                            <span class="mc-j-slot active ap-num">10:20 ص</span>
+                            <span class="mc-j-slot ap-num">10:40 ص</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stage 02: WhatsApp Confirmation -->
+            <div class="mc-journey-stage reveal mc-delay-2">
+                <div class="mc-journey-node-row" aria-hidden="true">
+                    <span class="mc-journey-node"><span class="mc-journey-node-dot"></span></span>
+                </div>
+                <div class="mc-journey-card">
+                    <div>
+                        <div class="mc-journey-num ap-num">02</div>
+                        <h3 class="mc-journey-title" data-i18n="wf.s2_title">تأكيد واستعلام عبر واتساب</h3>
+                        <p class="mc-journey-desc" data-i18n="wf.s2_desc">
+                            أكّد حجزك برسالة التحقق، أو احجز واستعلم عن ترتيبك الحالي في الطابور وألغِ الموعد مباشرة من محادثة واتساب.
+                        </p>
+                    </div>
+                    <div class="mc-journey-preview">
+                        <div class="d-flex justify-content-between align-items-center small mb-1" style="color: var(--ap-ink-tertiary);">
+                            <span data-i18n="wf.s2_msg_label">رسالة المريض:</span>
+                            <i class="bi bi-whatsapp text-success" aria-hidden="true"></i>
+                        </div>
+                        <div class="fw-bold small mb-2" style="color: var(--ap-ink);">
+                            <span data-i18n="wf.s2_msg_body">تأكيد حجز</span> <span class="ap-num" dir="ltr">MC-482910</span>
+                        </div>
+                        <div class="pt-2 border-top small fw-medium text-success d-flex align-items-center gap-1" style="border-color: var(--ap-hairline-light) !important;">
+                            <i class="bi bi-check2-all" aria-hidden="true"></i>
+                            <span data-i18n="wf.s2_msg_ok">تم التحقق من رقمك وتأكيد الموعد</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stage 03: Digital Prescription -->
+            <div class="mc-journey-stage reveal mc-delay-3">
+                <div class="mc-journey-node-row" aria-hidden="true">
+                    <span class="mc-journey-node"><span class="mc-journey-node-dot"></span></span>
+                </div>
+                <div class="mc-journey-card">
+                    <div>
+                        <div class="mc-journey-num ap-num">03</div>
+                        <h3 class="mc-journey-title" data-i18n="wf.s3_title">روشتة إلكترونية موثقة</h3>
+                        <p class="mc-journey-desc" data-i18n="wf.s3_desc">
+                            ملف زيارة منظم مع العلامات الحيوية والأدوية الموصوفة، يُصدر كروشتة A4 قابلة للطباعة أو التحميل برمز تحقق QR.
+                        </p>
+                    </div>
+                    <div class="mc-journey-preview">
+                        <div class="d-flex align-items-center justify-content-between gap-3">
+                            <div class="min-w-0">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <span class="fw-bold small" style="color: var(--ap-ink);">Prescription PDF</span>
+                                    <span class="small ap-num" style="color: var(--ap-blue);">A4 • QR</span>
+                                </div>
+                                <div class="small text-truncate" style="color: var(--ap-ink-secondary);" data-i18n="wf.s3_foot">
+                                    مطبوعة وموثقة بتوقيع الطبيب المعتمد
+                                </div>
+                            </div>
+                            <span class="mc-j-qr-box" aria-hidden="true">
+                                <i class="bi bi-qr-code"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Editorial Medical Team Showcase -->
+<section class="mc-doc-section" id="services">
+    <div class="container">
+        <div class="mc-doc-header reveal">
+            <div class="mc-doc-eyebrow">
+                <span class="mc-doc-eyebrow-line" aria-hidden="true"></span>
+                <span data-i18n="doc.eyebrow">الفريق الطبي</span>
+            </div>
+            <h2 class="mc-doc-heading">
+                <span data-i18n="doc.title">خبرة تثق بها.</span>
+                <span class="mc-doc-heading-muted" data-i18n="doc.title_muted">ورعاية تستحقها.</span>
+            </h2>
+            <p class="mc-doc-sub" data-i18n="doc.sub">
+                نخبة من الكفاءات الطبية لتقديم رعاية متخصصة واهتمام حقيقي بصحتك.
+            </p>
+        </div>
+
+        <div class="mc-doc-list">
+            @foreach (var doc in Model.Doctors)
+            {
+                var initial = string.IsNullOrWhiteSpace(doc.User?.FullName) ? "د" : doc.User.FullName.Trim()[0].ToString();
+                <article class="mc-doc-feature reveal">
+                    <div class="row g-4 g-lg-5 align-items-center">
+                        <!-- Right Column (RTL) / Left Column (LTR): Doctor Details & Booking CTA -->
+                        <div class="col-lg-7">
+                            <div class="mc-doc-specialty">
+                                <span class="mc-doc-specialty-dot" aria-hidden="true"></span>
+                                <span>@doc.Specialty</span>
+                            </div>
+
+                            <h3 class="mc-doc-name">
+                                د. @(doc.User?.FullName ?? "-")
+                            </h3>
+
+                            @if (!string.IsNullOrWhiteSpace(doc.Bio))
+                            {
+                                <p class="mc-doc-bio">@doc.Bio</p>
+                            }
+
+                            <div class="mc-doc-meta">
+                                <div class="mc-doc-meta-item">
+                                    <span class="mc-doc-meta-label" data-i18n="doc.slot_duration">مدة الموعد</span>
+                                    <span class="mc-doc-meta-val ap-num">
+                                        @doc.SlotMinutes <span data-i18n="doc.minutes">دقيقة</span>
+                                    </span>
+                                </div>
+                                <div class="mc-doc-meta-item">
+                                    <span class="mc-doc-meta-label" data-i18n="doc.avg_consult">متوسط الكشف</span>
+                                    <span class="mc-doc-meta-val ap-num">
+                                        @doc.AvgConsultMinutes <span data-i18n="doc.minutes">دقيقة</span>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <a asp-controller="PublicClinic" asp-action="Book" asp-route-doctorId="@doc.Id" class="btn btn-ap-primary mc-doc-cta">
+                                <span data-i18n="doc.book_with">احجز موعد مع الطبيب</span>
+                                <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+                            </a>
+                        </div>
+
+                        <!-- Left Column (RTL) / Right Column (LTR): Typographic Visual Identity -->
+                        <div class="col-lg-5">
+                            <div class="mc-doc-visual">
+                                <div class="mc-doc-visual-top">
+                                    <span class="mc-doc-visual-rx">℞</span>
+                                    <span class="ap-num">@Model.Settings.ClinicName</span>
+                                </div>
+
+                                <div class="mc-doc-visual-center">
+                                    <span class="mc-doc-monogram">@initial</span>
+                                </div>
+
+                                <div class="mc-doc-visual-bottom">
+                                    <div class="min-w-0">
+                                        <div class="fw-bold text-white text-truncate">د. @(doc.User?.FullName ?? "-")</div>
+                                        <div class="small text-truncate" style="color: #8E8E93;">@doc.Specialty</div>
+                                    </div>
+                                    <span class="small fw-semibold flex-shrink-0" style="color: #2997FF;">MD</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- 4. Editorial Medical Services & Pricing Catalog -->
+<section class="mc-catalog-section" id="pricing">
+    <div class="container">
+        <div class="row align-items-end mc-catalog-header reveal">
+            <div class="col-lg-8">
+                <div class="mc-catalog-eyebrow">
+                    <span class="mc-catalog-eyebrow-line" aria-hidden="true"></span>
+                    <span data-i18n="price.eyebrow">الخدمات الطبية</span>
+                </div>
+                <h2 class="mc-catalog-heading">
+                    <span data-i18n="price.title">الخدمات والأسعار.</span>
+                    <span class="mc-catalog-heading-muted" data-i18n="price.title_muted">وضوح تام قبل الحجز.</span>
+                </h2>
+                <p class="mb-0" style="color: var(--ap-ink-secondary); font-size: 1.02rem;" data-i18n="price.sub">
+                    جميع الكشوفات والاستشارات المتاحة حالياً بمدتها وتكلفتها المعتمدة.
+                </p>
+            </div>
+            <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+                <a asp-controller="PublicClinic" asp-action="Book" class="ap-chevron-link">
+                    <span data-i18n="price.goto_book">الانتقال لصفحة الحجز</span>
+                    <i class="bi bi-chevron-left"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="mc-catalog-list reveal">
+            @for (var i = 0; i < Model.Services.Count; i++)
+            {
+                var s = Model.Services[i];
+                var seq = (i + 1).ToString("D2");
+                <div class="mc-catalog-row">
+                    <div class="mc-catalog-num ap-num">@seq</div>
+
+                    <div class="mc-catalog-name">@s.Name</div>
+
+                    <div>
+                        <span class="mc-catalog-duration ap-num">
+                            <i class="bi bi-clock" aria-hidden="true"></i>
+                            <span>@s.Duration</span>
+                            <span data-i18n="doc.minutes">دقيقة</span>
+                        </span>
+                    </div>
+
+                    <div class="mc-catalog-price ap-num">
+                        <span class="mc-catalog-price-val">@s.Price.ToString("N0")</span>
+                        <span class="mc-catalog-price-cur" data-i18n="price.currency_full">جنيه مصري</span>
+                    </div>
+
+                    <div class="mc-catalog-cta-wrap text-md-end">
+                        <a asp-controller="PublicClinic" asp-action="Book" asp-route-serviceId="@s.Id" class="mc-catalog-cta">
+                            <span data-i18n="price.book_service">احجز الخدمة</span>
+                            <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="mc-clinic-bar reveal">
+            <div class="mc-clinic-bar-info">
+                <span class="mc-clinic-bar-icon">
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                </span>
+                <div>
+                    <div class="fw-bold mb-1" style="color: var(--ap-ink);">@Model.Settings.ClinicName</div>
+                    <div class="small" style="color: var(--ap-ink-secondary);">@Model.Settings.Address</div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <span class="mc-pill ap-num" dir="ltr">
+                    <i class="bi bi-telephone text-primary" aria-hidden="true"></i>
+                    <span>@Model.Settings.Phone</span>
+                </span>
+                <a asp-controller="PublicClinic" asp-action="Book" class="btn btn-ap-primary btn-ap-pill px-4" data-i18n="nav.book_now">
+                    احجز الآن
+                </a>
+            </div>
+        </div>
+    </div>
+</section>

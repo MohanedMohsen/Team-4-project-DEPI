@@ -1,0 +1,320 @@
+@model Prescription
+@{
+    Layout = null;
+    var settings = (ClinicSettings)ViewBag.Settings;
+    var qrBase64 = (string)ViewBag.QrBase64;
+    var verifyPayload = (string)ViewBag.VerifyPayload;
+    var templatePath = Model.Doctor?.PrescriptionTemplatePath;
+    var hasTemplate = !string.IsNullOrWhiteSpace(templatePath);
+    var signaturePath = Model.Doctor?.SignaturePath;
+    var showSignatureOnTemplate = hasTemplate && !(Model.Doctor?.TemplateHasSignature ?? false) && !string.IsNullOrWhiteSpace(signaturePath);
+
+    var topMm = Math.Clamp(Model.Doctor?.TemplateTopMm ?? 40, 0, 120);
+    var bottomMm = Math.Clamp(Model.Doctor?.TemplateBottomMm ?? 35, 0, 120);
+    var sideMm = Math.Clamp(Model.Doctor?.TemplateSideMm ?? 15, 0, 60);
+
+    var diagnosis = Model.Visit?.Diagnosis?.Trim();
+    var visitNotes = Model.Visit?.Notes?.Trim();
+    var rxNotes = Model.Notes?.Trim();
+    var hasDiagnosis = !string.IsNullOrWhiteSpace(diagnosis);
+    var hasVisitNotes = !string.IsNullOrWhiteSpace(visitNotes);
+    var hasRxNotes = !string.IsNullOrWhiteSpace(rxNotes) && !string.Equals(rxNotes, visitNotes, StringComparison.Ordinal);
+
+    var returnDate = Model.Visit?.Appointment?.StartAt.ToString("yyyy-MM-dd")
+        ?? Model.IssuedAt.ToLocalTime().ToString("yyyy-MM-dd");
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <title>روشتة #@Model.Id — @Model.Patient?.FullName</title>
+    <style>
+        @@page {
+            size: A4;
+            margin: 0;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+            direction: rtl;
+            color: #1D1D1F;
+            background: #F5F5F7;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .no-print {
+            width: 210mm;
+            margin: 14px auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            background: #FFFFFF;
+            color: #1D1D1F;
+            border: 1px solid rgba(0,0,0,0.08);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+            padding: 12px 18px;
+            border-radius: 14px;
+            font-size: 13px;
+        }
+        .no-print a, .no-print button {
+            border: 1px solid transparent;
+            border-radius: 9px;
+            padding: 7px 14px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            font-family: inherit;
+            font-size: 13px;
+        }
+        .btn-print { background: #0071E3; color: #fff; }
+        .btn-pdf { background: #F5F5F7; color: #1D1D1F; border-color: rgba(0,0,0,0.12) !important; }
+        .btn-back { background: #FFFFFF; color: #6E6E73; border-color: rgba(0,0,0,0.12) !important; }
+
+        @@media print {
+            body { background: #ffffff; }
+            .no-print { display: none !important; }
+            .rx-page { box-shadow: none !important; margin: 0 !important; }
+        }
+
+        .rx-page {
+            position: relative;
+            width: 210mm;
+            min-height: 297mm;
+            padding: @(hasTemplate ? $"{topMm}mm {sideMm}mm {bottomMm}mm {sideMm}mm" : "12mm 14mm");
+            margin: 0 auto 16px;
+            background: #ffffff;
+            box-shadow: 0 8px 28px rgba(10,38,71,0.12);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+        .rx-template-bg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+            z-index: 0;
+        }
+        .rx-layer {
+            position: relative;
+            z-index: 1;
+        }
+        .rx-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #00695C;
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+        }
+        .rx-clinic-name {
+            font-size: 20px;
+            font-weight: 800;
+            color: #004D40;
+            margin-bottom: 4px;
+        }
+        .rx-meta {
+            font-size: 12px;
+            color: #455A64;
+        }
+        .rx-patient-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: @(hasTemplate ? "rgba(255,255,255,0.92)" : "#F3F5F7");
+            padding: 10px 14px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            font-size: 13px;
+        }
+        .rx-notes-box {
+            background: @(hasTemplate ? "rgba(255,255,255,0.92)" : "#FFFFFF");
+            border: 1px solid #CFD8DC;
+            border-radius: 6px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            font-size: 13px;
+        }
+        .rx-notes-title {
+            color: #00695C;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+        .rx-section-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: #004D40;
+            margin: 10px 0 8px;
+        }
+        table.rx-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            background: @(hasTemplate ? "rgba(255,255,255,0.90)" : "#FFFFFF");
+        }
+        table.rx-table thead th {
+            background: #004D40;
+            color: #FFFFFF;
+            padding: 8px;
+            text-align: right;
+            font-weight: 700;
+        }
+        table.rx-table tbody td {
+            padding: 8px;
+            border-bottom: 1px solid #E0E0E0;
+        }
+        .rx-footer {
+            border-top: 1px solid #CFD8DC;
+            padding-top: 10px;
+            margin-top: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        .rx-signature-img {
+            max-height: 52px;
+            max-width: 180px;
+            display: block;
+            margin-bottom: 4px;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <div><strong>روشتة #@Model.Id — @(Model.Patient?.FullName ?? "-")</strong></div>
+        <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-print" onclick="window.print()">طباعة الآن</button>
+            <a href="@Url.Action("PrescriptionPdf", "Visit", new { area = "Doctor", id = Model.Id })" class="btn-pdf">تحميل PDF</a>
+            <a href="@Url.Action("Index", "Dashboard", new { area = "Doctor", doctorId = Model.DoctorId, date = returnDate })" class="btn-back">العودة لقائمة اليوم</a>
+        </div>
+    </div>
+
+    <div class="rx-page">
+        @if (hasTemplate)
+        {
+            <img src="@templatePath" alt="" class="rx-template-bg" />
+        }
+
+        <div class="rx-layer">
+            @if (!hasTemplate)
+            {
+                <div class="rx-header">
+                    <div>
+                        <div class="rx-clinic-name">@settings.ClinicName</div>
+                        <div class="rx-meta">@settings.Address</div>
+                        <div class="rx-meta">هاتف العيادة: @settings.Phone</div>
+                    </div>
+                    <div style="text-align:left;">
+                        <div style="font-size:15px;font-weight:700;">د. @(Model.Doctor?.User?.FullName ?? "-")</div>
+                        <div style="font-size:12px;color:#00695C;">@(Model.Doctor?.Specialty ?? "")</div>
+                        <div class="rx-meta">التاريخ: @Html.FormatDateTime12(Model.IssuedAt.ToLocalTime())</div>
+                    </div>
+                </div>
+            }
+
+            <div class="rx-patient-bar">
+                <div><strong>اسم المريض:</strong> @(Model.Patient?.FullName ?? "-")</div>
+                <div><strong>السن:</strong> @(Model.Patient?.Age.HasValue == true ? $"{Model.Patient.Age.Value} سنة" : "-")</div>
+                @if (hasTemplate)
+                {
+                    <div class="rx-meta"><strong>التاريخ:</strong> @Html.FormatDateTime12(Model.IssuedAt.ToLocalTime())</div>
+                }
+                else
+                {
+                    <div><strong>رقم الروشتة:</strong> #@Model.Id</div>
+                }
+            </div>
+
+            @if (hasDiagnosis || hasVisitNotes || hasRxNotes)
+            {
+                <div class="rx-notes-box">
+                    @if (hasDiagnosis)
+                    {
+                        <div class="rx-notes-title">التشخيص:</div>
+                        <div style="margin-bottom:@(hasVisitNotes || hasRxNotes ? "6px" : "0");">@diagnosis</div>
+                    }
+                    @if (hasVisitNotes)
+                    {
+                        <div class="rx-notes-title">ملاحظات الطبيب:</div>
+                        <div style="margin-bottom:@(hasRxNotes ? "6px" : "0");">@visitNotes</div>
+                    }
+                    @if (hasRxNotes)
+                    {
+                        <div class="rx-notes-title">@(hasVisitNotes ? "ملاحظات الروشتة:" : "ملاحظات الطبيب:")</div>
+                        <div>@rxNotes</div>
+                    }
+                </div>
+            }
+
+            <div class="rx-section-title">℞ الأدوية الموصوفة:</div>
+            <table class="rx-table">
+                <thead>
+                    <tr>
+                        <th style="width:32px;">#</th>
+                        <th>الدواء</th>
+                        <th>الجرعة</th>
+                        <th>التكرار</th>
+                        <th style="width:72px;">المدة</th>
+                        <th>التعليمات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ int idx = 1; }
+                    @foreach (var item in Model.Items)
+                    {
+                        var drugName = string.IsNullOrWhiteSpace(item.Drug?.FullNameAr)
+                            ? item.Drug?.FullNameEn ?? $"Drug #{item.DrugId}"
+                            : $"{item.Drug.FullNameAr} ({item.Drug.FullNameEn})";
+                        <tr>
+                            <td>@idx</td>
+                            <td style="font-weight:700;">@drugName</td>
+                            <td>@item.Dose</td>
+                            <td>@item.Frequency</td>
+                            <td>@item.DurationDays يوم</td>
+                            <td>@item.Instructions</td>
+                        </tr>
+                        idx++;
+                    }
+                </tbody>
+            </table>
+
+            @if (showSignatureOnTemplate)
+            {
+                <div style="margin-top:16px;text-align:left;">
+                    <img src="@signaturePath" alt="توقيع الطبيب" class="rx-signature-img" style="display:inline-block;" />
+                </div>
+            }
+        </div>
+
+        @if (!hasTemplate)
+        {
+            <div class="rx-layer rx-footer">
+                <div>
+                    @if (!string.IsNullOrWhiteSpace(signaturePath))
+                    {
+                        <img src="@signaturePath" alt="توقيع الطبيب" class="rx-signature-img" />
+                    }
+                    <div style="font-weight:700;font-size:14px;">د. @(Model.Doctor?.User?.FullName ?? "-")</div>
+                    <div style="font-size:10px;color:#607D8B;margin-top:4px;">كود التحقق: @verifyPayload</div>
+                </div>
+                <img src="data:image/png;base64,@qrBase64" alt="QR" style="width:68px;height:68px;" />
+            </div>
+        }
+    </div>
+
+    <script>
+        window.addEventListener("load", () => {
+            window.focus();
+            window.print();
+        });
+    </script>
+</body>
+</html>

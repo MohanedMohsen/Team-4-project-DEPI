@@ -1,0 +1,82 @@
+@model IReadOnlyList<ReceptionBoardItemDto>
+@{
+    var returnDateStr = (ViewBag.SelectedDate is DateOnly sd ? sd : DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy-MM-dd");
+    int? returnDoctorId = ViewBag.SelectedDoctorId as int?;
+}
+
+@if (Model.Count == 0)
+{
+    <tr>
+        <td colspan="6" class="text-center py-4 text-muted">لا توجد حجوزات بانتظار التأكيد لهذا اليوم</td>
+    </tr>
+}
+else
+{
+    @foreach (var item in Model)
+    {
+        <tr class="mc-board-row" data-appointment-id="@item.AppointmentId">
+            <td class="fw-semibold mc-num">@Html.FormatTime12(item.StartAt)</td>
+            <td>
+                <div class="fw-semibold">
+                    @item.PatientName
+                    @if (item.IsPhoneVerified)
+                    {
+                        <i class="bi bi-patch-check-fill text-success" title="رقم مؤكد"></i>
+                    }
+                </div>
+                <small class="mc-num" style="color: var(--mc-ink-secondary);" dir="ltr">@item.PatientPhone</small>
+            </td>
+            <td>د. @item.DoctorName</td>
+            <td>@item.ServiceName</td>
+            <td>
+                <div class="d-flex flex-wrap gap-1 mb-1">
+                    <status-badge appointment-status="@item.Status"></status-badge>
+                    <status-badge deposit-status="@item.DepositStatus"></status-badge>
+                </div>
+                @if (item.DepositAmount > 0)
+                {
+                    <div class="small mc-num" style="color: var(--mc-ink-secondary);">العربون: @item.DepositAmount.ToString("N0") ج.م</div>
+                }
+            </td>
+            <td>
+                <div class="d-flex flex-wrap gap-1">
+                    @if (item.DepositStatus == DepositStatus.Pending)
+                    {
+                        <form asp-action="ConfirmDeposit" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                            <input type="hidden" name="method" value="@(item.DepositMethod ?? PaymentMethod.InstaPay)" />
+                            <input type="hidden" name="returnDate" value="@returnDateStr" />
+                            <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                            <button type="submit" class="btn btn-sm btn-success rounded-3">تأكيد العربون</button>
+                        </form>
+                        <form asp-action="WaiveDeposit" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                            <input type="hidden" name="returnDate" value="@returnDateStr" />
+                            <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                            <button type="submit" class="btn btn-sm btn-outline-info rounded-3">إعفاء</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-action="ConfirmAppointment" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                            <input type="hidden" name="returnDate" value="@returnDateStr" />
+                            <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                            <button type="submit" class="btn btn-sm btn-success rounded-3">تأكيد الحجز</button>
+                        </form>
+                    }
+                    <form asp-action="CancelAppointment" method="post" class="m-0" onsubmit="return mcConfirmSubmit(this, 'إلغاء الحجز المعلق؟')">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                        <input type="hidden" name="returnDate" value="@returnDateStr" />
+                        <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">إلغاء</button>
+                    </form>
+                </div>
+            </td>
+        </tr>
+    }
+}

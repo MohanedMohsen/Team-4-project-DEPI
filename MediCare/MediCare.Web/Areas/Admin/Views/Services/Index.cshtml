@@ -1,0 +1,69 @@
+@model IReadOnlyList<Service>
+@{
+    ViewData["Title"] = "الخدمات والأسعار";
+}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="mc-card p-4">
+            <h5 class="fw-bold mb-1">إضافة خدمة جديدة</h5>
+            <p class="small mb-3" style="color: var(--mc-ink-secondary);">تحديد اسم الخدمة ومدتها الزمنية والتكلفة</p>
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label">اسم الخدمة</label>
+                    <input name="Name" class="form-control" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">المدة (دقيقة)</label>
+                    <input name="Duration" type="number" value="15" class="form-control mc-num" required />
+                </div>
+                <div class="mb-4">
+                    <label class="form-label">السعر (ج.م)</label>
+                    <input name="Price" type="number" step="0.01" class="form-control mc-num" required />
+                </div>
+                <button type="submit" class="btn btn-mc-primary w-100">إضافة الخدمة</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="mc-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table mc-table">
+                    <thead>
+                        <tr>
+                            <th>الخدمة</th>
+                            <th>المدة</th>
+                            <th>السعر</th>
+                            <th>الحالة</th>
+                            <th>إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@s.Name</td>
+                                <td class="mc-num">@s.Duration دقيقة</td>
+                                <td class="fw-bold mc-num" style="color: var(--mc-blue);">@s.Price.ToString("N0") ج.م</td>
+                                <td>
+                                    <span class="badge rounded-pill @(s.IsActive ? "bg-success-subtle text-success-emphasis" : "bg-secondary-subtle text-secondary-emphasis")">
+                                        @(s.IsActive ? "مفعلة" : "معطلة")
+                                    </span>
+                                </td>
+                                <td>
+                                    <form asp-action="ToggleActive" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@s.Id" />
+                                        <button type="submit" class="btn btn-sm btn-mc-outline">@(s.IsActive ? "تعطيل" : "تفعيل")</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

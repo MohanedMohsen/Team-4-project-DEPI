@@ -1,0 +1,422 @@
+@model QuickBookVm
+@{
+    ViewData["Title"] = "حجز سريع / Walk-in";
+    var doctors = ViewBag.Doctors as List<Doctor> ?? new();
+    var services = ViewBag.Services as IReadOnlyList<Service> ?? [];
+    var initialService = services.FirstOrDefault(s => s.Id == Model.ServiceId) ?? services.FirstOrDefault();
+    var initialPrice = initialService?.Price ?? 0m;
+}
+
+<form asp-action="QuickBook" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 py-2 small mb-4"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="ap-surface p-4 mb-4">
+                <h6 class="fw-bold mb-3">1. الطبيب والخدمة والموعد</h6>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="DoctorId" class="form-label">الطبيب</label>
+                        <select asp-for="DoctorId" id="qbDoctor" class="form-select">
+                            @foreach (var d in doctors)
+                            {
+                                <option value="@d.Id">د. @d.User.FullName (@d.Specialty)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="DoctorId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ServiceId" class="form-label">الخدمة</label>
+                        <select asp-for="ServiceId" id="qbService" class="form-select">
+                            @foreach (var s in services)
+                            {
+                                <option value="@s.Id"
+                                        data-name="@s.Name"
+                                        data-price="@s.Price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-duration="@s.Duration">
+                                    @s.Name (@s.Duration د — @s.Price.ToString("0") ج.م)
+                                </option>
+                            }
+                        </select>
+                        <span asp-validation-for="ServiceId" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="SelectedDate" class="form-label">التاريخ</label>
+                        <input asp-for="SelectedDate" id="qbDate" type="date" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" class="form-control mc-num" />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="StartAt" class="form-label">الوقت المحدد</label>
+                        <input asp-for="StartAt" id="qbStartAt" type="datetime-local" value="@(Model.StartAt?.ToString("yyyy-MM-ddTHH:mm") ?? string.Empty)" class="form-control mc-num" />
+                        <span asp-validation-for="StartAt" class="text-danger small"></span>
+                        <div id="qbSuggestHint" class="form-text text-muted small @(Model.StartAt.HasValue ? "" : "d-none")">
+                            @if (Model.StartAt.HasValue)
+                            {
+                                <span><i class="bi bi-magic ms-1 text-primary"></i>مقترح تلقائياً: @Html.FormatTime12(Model.StartAt.Value) (يمكنك التعديل يدوياً)</span>
+                            }
+                        </div>
+                        <div id="qbNoHoursAlert" class="alert alert-warning rounded-3 py-2 px-3 small mt-2 mb-0 @((ViewBag.HasWorkingHours as bool? ?? true) ? "d-none" : "")">
+                            <i class="bi bi-exclamation-triangle-fill ms-1"></i>
+                            <span id="qbNoHoursMsg">@(ViewBag.InitialSuggestionMessage ?? "لا توجد ساعات عمل مجدولة للطبيب في هذا اليوم — يمكنك تحديد الوقت يدوياً.")</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="qbSlotsWrap">
+                    <label class="form-label small" style="color: var(--ap-ink-secondary);">المواعيد المتاحة</label>
+                    <div id="qbSlotsList" class="ap-inset p-3 d-flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+
+            <div class="ap-surface p-4 mb-4">
+                <h6 class="fw-bold mb-3">2. بيانات المريض والعلامات الحيوية</h6>
+
+                <div class="mb-3 position-relative">
+                    <label for="qbPatientSearch" class="form-label small" style="color: var(--ap-ink-secondary);"><i class="bi bi-search ms-1"></i>بحث سريع عن مريض مسجل (بالاسم أو الموبايل)</label>
+                    <input type="text" id="qbPatientSearch" class="form-control" placeholder="اكتب اسم المريض أو رقم الموبايل للاختيار..." autocomplete="off" />
+                    <div id="qbPatientSearchResults" class="list-group position-absolute w-100 shadow-lg d-none" style="z-index:1050; max-height:240px; overflow-y:auto;"></div>
+                </div>
+
+                <div class="row g-3 mb-2">
+                    <div class="col-md-6">
+                        <label asp-for="PatientName" class="form-label">اسم المريض</label>
+                        <input asp-for="PatientName" id="qbPatientName" class="form-control" />
+                        <span asp-validation-for="PatientName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Phone" class="form-label">الموبايل</label>
+                        <input asp-for="Phone" id="qbPhone" class="form-control mc-num" dir="ltr" placeholder="010XXXXXXXX" />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div id="qbPhoneMatchesWrap" class="mb-3 d-none">
+                    <div class="small text-muted mb-1">مرضى مسجلون بنفس رقم الموبايل (اختر اسماً أو اكتب اسماً جديداً لإضافة مريض مستقل):</div>
+                    <div id="qbPhoneMatchesList" class="d-flex flex-wrap gap-2"></div>
+                </div>
+
+                <div class="ap-inset p-3 mt-3">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label asp-for="Age" class="form-label small">السن (اختياري)</label>
+                            <input asp-for="Age" id="qbAge" type="number" min="0" max="120" value="@(Model.Age?.ToString() ?? string.Empty)" class="form-control mc-num" dir="ltr" placeholder="35" />
+                            <span asp-validation-for="Age" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Gender" class="form-label small">النوع</label>
+                            <select asp-for="Gender" id="qbGender" class="form-select">
+                                <option value="">-- غير محدد --</option>
+                                <option value="Male">ذكر (Male)</option>
+                                <option value="Female">أنثى (Female)</option>
+                            </select>
+                            <span asp-validation-for="Gender" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="ChronicConditions" class="form-label small">الأمراض المزمنة</label>
+                            <input asp-for="ChronicConditions" id="qbChronic" class="form-control" maxlength="500" placeholder="اتركه فارغاً إذا لم يوجد" />
+                            <span asp-validation-for="ChronicConditions" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-top" style="border-color: var(--ap-hairline-light) !important;">
+                        <div class="small fw-semibold mb-2" style="color: var(--ap-ink-secondary);">العلامات الحيوية للزيارة (اختياري)</div>
+                        <div class="row g-3">
+                            <div class="col-6 col-md-3">
+                                <label asp-for="BloodPressureSystolic" class="form-label small">الضغط الانقباضي</label>
+                                <input asp-for="BloodPressureSystolic" type="number" min="40" max="300" class="form-control mc-num" dir="ltr" placeholder="120" />
+                                <span asp-validation-for="BloodPressureSystolic" class="text-danger small"></span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label asp-for="BloodPressureDiastolic" class="form-label small">الضغط الانبساطي</label>
+                                <input asp-for="BloodPressureDiastolic" type="number" min="20" max="200" class="form-control mc-num" dir="ltr" placeholder="80" />
+                                <span asp-validation-for="BloodPressureDiastolic" class="text-danger small"></span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label asp-for="BloodSugar" class="form-label small">السكر (mg/dL)</label>
+                                <input asp-for="BloodSugar" type="number" step="0.1" min="20" max="1000" class="form-control mc-num" dir="ltr" placeholder="110" />
+                                <span asp-validation-for="BloodSugar" class="text-danger small"></span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label asp-for="TemperatureC" class="form-label small">الحرارة (°C)</label>
+                                <input asp-for="TemperatureC" type="number" step="0.1" min="30" max="45" class="form-control mc-num" dir="ltr" placeholder="37.0" />
+                                <span asp-validation-for="TemperatureC" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="ap-summary-bag">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0">التحصيل وتأكيد الحجز</h6>
+                    <span id="qbPriceBadge" class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill mc-num">
+                        سعر الخدمة: @initialPrice.ToString("0.##") ج.م
+                    </span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Amount" class="form-label">المبلغ المدفوع (ج.م)</label>
+                    <input asp-for="Amount" id="qbAmount" type="number" step="0.01" min="0" value="@Model.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" class="form-control mc-num" />
+                    <span asp-validation-for="Amount" class="text-danger small"></span>
+                    <div id="qbRemainingHint" class="form-text small"></div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Method" class="form-label">طريقة الدفع</label>
+                    <select asp-for="Method" id="qbMethod" class="form-select">
+                        <option value="@PaymentMethod.Cash">كاش (Cash)</option>
+                        <option value="@PaymentMethod.VodafoneCash">فودافون كاش (VodafoneCash)</option>
+                        <option value="@PaymentMethod.InstaPay">إنستاباي (InstaPay)</option>
+                        <option value="@PaymentMethod.BankTransfer">تحويل بنكي (BankTransfer)</option>
+                    </select>
+                    <span asp-validation-for="Method" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Note" class="form-label">ملاحظة الدفع (اختياري)</label>
+                    <input asp-for="Note" id="qbNote" class="form-control" maxlength="500" placeholder="مثال: دفعة أولى" />
+                    <span asp-validation-for="Note" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check mb-4 pt-2 border-top" style="border-color: var(--ap-hairline) !important;">
+                    <input asp-for="ImmediateCheckIn" class="form-check-input" />
+                    <label asp-for="ImmediateCheckIn" class="form-check-label small fw-semibold">تسجيل وصول المريض فوراً (Check-in)</label>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-ap-primary btn-ap-pill">تأكيد الحجز والتحصيل</button>
+                    <a asp-action="Index" class="btn btn-ap-outline btn-ap-pill">رجوع للوحة اليوم</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        const doctorSelect = document.getElementById("qbDoctor");
+        const serviceSelect = document.getElementById("qbService");
+        const dateInput = document.getElementById("qbDate");
+        const startAtInput = document.getElementById("qbStartAt");
+        const slotsList = document.getElementById("qbSlotsList");
+        const suggestHint = document.getElementById("qbSuggestHint");
+        const amountInput = document.getElementById("qbAmount");
+        const priceBadge = document.getElementById("qbPriceBadge");
+        const remainingHint = document.getElementById("qbRemainingHint");
+
+        function getSelectedServicePrice() {
+            const opt = serviceSelect.selectedOptions[0];
+            if (!opt) return 0;
+            const parsed = parseFloat(opt.dataset.price || "0");
+            return Number.isNaN(parsed) ? 0 : parsed;
+        }
+
+        function updateRemainingDisplay() {
+            const total = getSelectedServicePrice();
+            const paid = parseFloat(amountInput.value || "0");
+            priceBadge.textContent = `سعر الخدمة: ${total.toFixed(0)} ج.م`;
+
+            if (Number.isNaN(paid) || paid < 0) {
+                remainingHint.innerHTML = "<span class='text-danger'>أدخل مبلغاً صحيحاً.</span>";
+                return;
+            }
+            if (paid > total) {
+                remainingHint.innerHTML = "<span class='text-danger'>المبلغ يتجاوز سعر الخدمة.</span>";
+                return;
+            }
+            const remaining = Math.max(0, total - paid);
+            if (remaining === 0) {
+                remainingHint.innerHTML = "<span class='text-success fw-semibold'><i class='bi bi-check-circle ms-1'></i>مدفوع بالكامل</span>";
+            } else {
+                remainingHint.innerHTML = `<span class='text-warning fw-semibold'>دفعة جزئية — المتبقي: ${remaining.toFixed(2).replace(/\.00$/, "")} ج.م</span>`;
+            }
+        }
+
+        async function refreshSchedule(applySuggestedStart) {
+            const docId = doctorSelect.value;
+            const srvId = serviceSelect.value;
+            const date = dateInput.value;
+            slotsList.innerHTML = "<span class='small text-muted'>جاري التحميل...</span>";
+
+            const slotsUrl = `/Reception/Dashboard/GetSlots?doctorId=${docId}&date=${date}&serviceId=${srvId}`;
+            const suggestUrl = `/Reception/Dashboard/GetSuggestedStart?doctorId=${docId}&date=${date}&serviceId=${srvId}`;
+
+            const [slotsRes, suggestRes] = await Promise.all([
+                fetch(slotsUrl),
+                applySuggestedStart ? fetch(suggestUrl) : Promise.resolve(null)
+            ]);
+
+            if (applySuggestedStart && suggestRes && suggestRes.ok) {
+                const suggestion = await suggestRes.json();
+                const noHoursAlert = document.getElementById("qbNoHoursAlert");
+                const noHoursMsg = document.getElementById("qbNoHoursMsg");
+
+                if (suggestion.suggestedStart) {
+                    startAtInput.value = suggestion.suggestedStart;
+                    suggestHint.innerHTML = `<span><i class="bi bi-magic ms-1 text-primary"></i>مقترح تلقائياً: ${suggestion.label} (يمكنك التعديل يدوياً)</span>`;
+                    suggestHint.classList.remove("d-none");
+                    if (noHoursAlert) noHoursAlert.classList.add("d-none");
+                } else {
+                    startAtInput.value = "";
+                    suggestHint.classList.add("d-none");
+                    if (noHoursAlert && noHoursMsg) {
+                        noHoursMsg.textContent = suggestion.message || "لا توجد ساعات عمل مجدولة للطبيب في هذا اليوم — يمكنك تحديد الوقت يدوياً.";
+                        noHoursAlert.classList.remove("d-none");
+                    }
+                }
+            }
+
+            const slots = slotsRes.ok ? await slotsRes.json() : [];
+            slotsList.innerHTML = "";
+            if (!slots.length) {
+                slotsList.innerHTML = "<span class='small text-muted'>لا توجد فترات مجدولة — أدخل الوقت يدوياً.</span>";
+                return;
+            }
+
+            slots.forEach(s => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = s.isAvailable ? "mc-chip-btn" : "btn btn-sm btn-light text-muted text-decoration-line-through border";
+                btn.disabled = !s.isAvailable;
+                btn.textContent = s.label;
+                btn.onclick = () => {
+                    startAtInput.value = s.startAt;
+                    suggestHint.innerHTML = `<span>تم اختيار الموعد: ${s.label}</span>`;
+                };
+                slotsList.appendChild(btn);
+            });
+        }
+
+        doctorSelect.addEventListener("change", () => refreshSchedule(true));
+        dateInput.addEventListener("change", () => refreshSchedule(true));
+        serviceSelect.addEventListener("change", () => {
+            amountInput.value = getSelectedServicePrice();
+            updateRemainingDisplay();
+            refreshSchedule(true);
+        });
+        amountInput.addEventListener("input", updateRemainingDisplay);
+        startAtInput.addEventListener("change", () => {
+            if (startAtInput.value && window.mcFormatTime12) {
+                suggestHint.innerHTML = `<span>الوقت المحدد: ${window.mcFormatTime12(startAtInput.value)}</span>`;
+            }
+        });
+
+        function applySelectedPatient(patient) {
+            const nameEl = document.getElementById("qbPatientName");
+            const phoneEl = document.getElementById("qbPhone");
+            const ageEl = document.getElementById("qbAge");
+            const genEl = document.getElementById("qbGender");
+            const chrEl = document.getElementById("qbChronic");
+
+            if (nameEl) nameEl.value = patient.fullName || "";
+            if (phoneEl && patient.phone) phoneEl.value = patient.phone;
+            if (ageEl) ageEl.value = patient.age !== null && patient.age !== undefined ? String(patient.age) : "";
+            if (genEl) {
+                genEl.value = patient.gender === "ذكر" ? "Male" : (patient.gender === "أنثى" ? "Female" : (patient.gender || ""));
+            }
+            if (chrEl) chrEl.value = patient.chronicConditions || "";
+        }
+
+        const patientSearchInput = document.getElementById("qbPatientSearch");
+        const patientSearchResults = document.getElementById("qbPatientSearchResults");
+        let patientSearchTimer = null;
+
+        if (patientSearchInput && patientSearchResults) {
+            patientSearchInput.addEventListener("input", () => {
+                clearTimeout(patientSearchTimer);
+                const term = patientSearchInput.value.trim();
+                if (term.length < 2) {
+                    patientSearchResults.classList.add("d-none");
+                    return;
+                }
+                patientSearchTimer = setTimeout(async () => {
+                    const res = await fetch(`/Reception/Dashboard/SearchPatients?term=${encodeURIComponent(term)}`);
+                    if (!res.ok) return;
+                    const patients = await res.json();
+                    patientSearchResults.innerHTML = "";
+                    if (!patients.length) {
+                        patientSearchResults.classList.add("d-none");
+                        return;
+                    }
+                    patients.forEach(p => {
+                        const btn = document.createElement("button");
+                        btn.type = "button";
+                        btn.className = "list-group-item list-group-item-action text-end d-flex justify-content-between align-items-center";
+                        const nameDiv = document.createElement("span");
+                        nameDiv.className = "fw-bold";
+                        nameDiv.textContent = p.fullName;
+                        const phoneSpan = document.createElement("small");
+                        phoneSpan.className = "text-muted";
+                        phoneSpan.dir = "ltr";
+                        phoneSpan.textContent = p.phone;
+                        btn.appendChild(nameDiv);
+                        btn.appendChild(phoneSpan);
+                        btn.onclick = () => {
+                            applySelectedPatient(p);
+                            patientSearchInput.value = `${p.fullName} — ${p.phone}`;
+                            patientSearchResults.classList.add("d-none");
+                        };
+                        patientSearchResults.appendChild(btn);
+                    });
+                    patientSearchResults.classList.remove("d-none");
+                }, 250);
+            });
+
+            document.addEventListener("click", (e) => {
+                if (!patientSearchInput.contains(e.target) && !patientSearchResults.contains(e.target)) {
+                    patientSearchResults.classList.add("d-none");
+                }
+            });
+        }
+
+        const phoneInput = document.getElementById("qbPhone");
+        const phoneMatchesWrap = document.getElementById("qbPhoneMatchesWrap");
+        const phoneMatchesList = document.getElementById("qbPhoneMatchesList");
+        if (phoneInput) {
+            phoneInput.addEventListener("blur", async () => {
+                const phone = phoneInput.value.trim();
+                if (!phone) {
+                    if (phoneMatchesWrap) phoneMatchesWrap.classList.add("d-none");
+                    return;
+                }
+                const res = await fetch(`/Reception/Dashboard/LookupPatientByPhone?phone=${encodeURIComponent(phone)}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data.found || !data.patients || !data.patients.length) {
+                    if (phoneMatchesWrap) phoneMatchesWrap.classList.add("d-none");
+                    return;
+                }
+
+                if (phoneMatchesList && phoneMatchesWrap) {
+                    phoneMatchesList.innerHTML = "";
+                    data.patients.forEach(p => {
+                        const btn = document.createElement("button");
+                        btn.type = "button";
+                        btn.className = "mc-chip-btn";
+                        btn.textContent = `${p.fullName} — ${p.phone}`;
+                        btn.onclick = () => applySelectedPatient(p);
+                        phoneMatchesList.appendChild(btn);
+                    });
+                    phoneMatchesWrap.classList.remove("d-none");
+                }
+
+                if (data.patients.length === 1) {
+                    const only = data.patients[0];
+                    const nameEl = document.getElementById("qbPatientName");
+                    if (nameEl && !nameEl.value.trim()) {
+                        applySelectedPatient(only);
+                    }
+                }
+            });
+        }
+
+        const isPostBack = @(ViewBag.IsPostBack == true ? "true" : "false");
+        updateRemainingDisplay();
+        refreshSchedule(!isPostBack);
+    </script>
+}

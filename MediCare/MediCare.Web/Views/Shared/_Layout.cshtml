@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="@(ViewData["MetaDescription"] ?? "احجز موعدك الطبي أونلاين بسهولة في عيادة ميديكير")" />
+    <title>@ViewData["Title"] - MediCare</title>
+    <script>
+        (function () {
+            var lang = localStorage.getItem("mc_lang") === "en" ? "en" : "ar";
+            var theme = localStorage.getItem("mc_theme") === "dark" ? "dark" : "light";
+            var root = document.documentElement;
+            root.lang = lang;
+            root.dir = lang === "en" ? "ltr" : "rtl";
+            root.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link id="mcBootstrapCss" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" />
+    <script>
+        (function () {
+            if (document.documentElement.dir === "ltr") {
+                document.getElementById("mcBootstrapCss").href = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css";
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+    <link rel="stylesheet" href="~/css/medicare-theme.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    <nav id="mcPublicNavbar" class="navbar navbar-expand-lg ap-navbar">
+        <div class="container">
+            <a class="navbar-brand ap-nav-brand d-flex align-items-center gap-2 m-0" asp-area="" asp-controller="Home" asp-action="Index">
+                @await Component.InvokeAsync("ClinicBrand")
+            </a>
+
+            <!-- Mobile Quick Controls + Menu Trigger -->
+            <div class="d-flex d-lg-none align-items-center gap-2">
+                <button type="button" class="ap-icon-btn" data-mc-theme-toggle data-i18n-title="nav.theme_title" title="تبديل المظهر" aria-label="Toggle theme">
+                    <i class="bi bi-moon-stars"></i>
+                </button>
+                <button type="button" class="mc-lang-segmented" data-mc-lang-toggle data-i18n-title="nav.lang_title" title="تبديل اللغة" aria-label="Switch language">
+                    <span class="mc-lang-opt" data-lang-opt="ar">ع</span>
+                    <span class="mc-lang-opt" data-lang-opt="en">EN</span>
+                </button>
+                <button class="navbar-toggler mc-nav-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavMenu" aria-controls="publicNavMenu" aria-expanded="false" aria-label="تبديل القائمة" data-i18n-aria="nav.toggle_menu">
+                    <i class="bi bi-list fs-4"></i>
+                </button>
+            </div>
+
+            <div class="collapse navbar-collapse" id="publicNavMenu">
+                <ul class="navbar-nav mx-auto ap-nav-links mt-3 mt-lg-0">
+                    <li class="nav-item"><a class="nav-link" href="/#workflow" data-nav-target="workflow" data-i18n="nav.workflow">آلية العمل</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/#services" data-nav-target="services" data-i18n="nav.doctors">الأطباء</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/#pricing" data-nav-target="pricing" data-i18n="nav.pricing">الخدمات والأسعار</a></li>
+                    <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="PublicClinic" asp-action="Book" data-nav-target="book" data-i18n="nav.book">حجز موعد</a></li>
+                </ul>
+
+                <div class="ap-nav-actions d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-3 mt-lg-0">
+                    <div class="d-none d-lg-flex align-items-center gap-2">
+                        <button type="button" class="ap-icon-btn" data-mc-theme-toggle data-i18n-title="nav.theme_title" title="تبديل المظهر" aria-label="Toggle theme">
+                            <i class="bi bi-moon-stars"></i>
+                        </button>
+                        <button type="button" class="mc-lang-segmented" data-mc-lang-toggle data-i18n-title="nav.lang_title" title="تبديل اللغة" aria-label="Switch language">
+                            <span class="mc-lang-opt" data-lang-opt="ar">ع</span>
+                            <span class="mc-lang-opt" data-lang-opt="en">EN</span>
+                        </button>
+                    </div>
+
+                    <span class="ap-nav-sep d-none d-lg-inline-block" aria-hidden="true"></span>
+
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        var dashArea = User.IsInRole(AppRoles.Admin) ? "Admin"
+                            : User.IsInRole(AppRoles.Doctor) ? "Doctor" : "Reception";
+                        <a class="ap-nav-link-muted" asp-area="@dashArea" asp-controller="Dashboard" asp-action="Index">
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            <span data-i18n="nav.dashboard">لوحة التحكم</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a class="ap-nav-link-muted" asp-area="" asp-controller="Account" asp-action="Login">
+                            <i class="bi bi-person" aria-hidden="true"></i>
+                            <span data-i18n="nav.staff_login">دخول الفريق الطبي</span>
+                        </a>
+                    }
+                    <a class="ap-nav-cta" asp-area="" asp-controller="PublicClinic" asp-action="Book">
+                        <span data-i18n="nav.book_now">احجز الآن</span>
+                        <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    <div class="ap-footer-wrap" id="contact">
+        <footer class="ap-footer">
+            <div class="container">
+                <!-- Editorial CTA Hero + Custom Medical Line Art -->
+                <div class="ap-footer-cta-block">
+                    <div class="row align-items-center g-4 g-lg-5">
+                        <div class="col-lg-7">
+                            <div class="ap-footer-eyebrow">
+                                <span class="ap-footer-eyebrow-line" aria-hidden="true"></span>
+                                <span data-i18n="footer.eyebrow">تواصل معنا</span>
+                            </div>
+
+                            <h2 class="ap-footer-headline">
+                                <span class="d-block" data-i18n="footer.line1">رعاية طبية</span>
+                                <span class="d-block" data-i18n="footer.line2">تبدأ بضغطة زر</span>
+                                <span class="d-block ap-footer-headline-muted" data-i18n="footer.line3">بدون انتظار.</span>
+                            </h2>
+
+                            <div class="mt-4 pt-2">
+                                <a class="ap-footer-pill-btn" asp-area="" asp-controller="PublicClinic" asp-action="Book">
+                                    <span data-i18n="footer.cta">احجز موعدك الآن</span>
+                                    <i class="bi bi-arrow-up-left" aria-hidden="true"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-5">
+                            <div class="ap-footer-artwork reveal" aria-hidden="true">
+                                <svg class="mc-footer-svg" viewBox="0 0 460 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <!-- Subtle Precision Axis & Hairline Geometry -->
+                                    <line x1="24" y1="160" x2="436" y2="160" class="mc-art-axis" />
+                                    <line x1="230" y1="24" x2="230" y2="296" class="mc-art-axis-v" />
+                                    <path d="M90 160 C90 82, 152 38, 230 38 C308 38, 370 82, 370 160" class="mc-art-arc-silver" />
+                                    <path d="M370 160 C370 238, 308 282, 230 282 C152 282, 90 238, 90 160" class="mc-art-arc-faint" />
+
+                                    <!-- Abstract Flowing Care Curves -->
+                                    <path d="M36 210 C115 210, 145 78, 230 78 C315 78, 345 210, 424 210" class="mc-art-wave-silver" />
+                                    <path d="M56 112 C132 112, 158 242, 230 242 C302 242, 328 112, 404 112" class="mc-art-wave-gold" />
+
+                                    <!-- Continuous Precision Heartbeat Line -->
+                                    <path d="M24 160 L124 160 L146 160 L162 126 L180 202 L202 84 L224 230 L242 132 L256 160 L336 160 L352 144 L366 160 L436 160"
+                                          class="mc-art-pulse-base" />
+                                    <path d="M24 160 L124 160 L146 160 L162 126 L180 202 L202 84 L224 230 L242 132 L256 160 L336 160 L352 144 L366 160 L436 160"
+                                          class="mc-art-pulse-flow" />
+
+                                    <!-- Minimal Precision Anchor Nodes -->
+                                    <circle cx="202" cy="84" r="3.5" class="mc-art-node-gold" />
+                                    <circle cx="230" cy="160" r="2.5" class="mc-art-node-white" />
+                                    <circle cx="352" cy="144" r="2.5" class="mc-art-node-silver" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Divider -->
+                <div class="ap-footer-divider"></div>
+
+                <!-- Compact Bottom Bar (matches reference single-row layout) -->
+                <div class="ap-footer-bottom-row">
+                    <div class="ap-footer-brand">
+                        @await Component.InvokeAsync("ClinicBrand")
+                        <span class="ap-footer-brand-sub" data-i18n="footer.brand_sub">إدارة عيادة منظمة</span>
+                    </div>
+
+                    <nav class="ap-footer-nav" aria-label="Footer navigation">
+                        <a href="/#workflow" data-i18n="nav.workflow">آلية العمل</a>
+                        <a href="/#services" data-i18n="nav.doctors">الأطباء</a>
+                        <a href="/#pricing" data-i18n="nav.pricing">الخدمات والأسعار</a>
+                        <a asp-controller="PublicClinic" asp-action="Book" data-i18n="nav.book">حجز موعد</a>
+                    </nav>
+
+                    <div class="ap-footer-meta">
+                        <a asp-controller="Account" asp-action="Login" data-i18n="nav.staff_login">دخول الفريق الطبي</a>
+                        <a asp-controller="Home" asp-action="Privacy" data-i18n="footer.privacy">الخصوصية</a>
+                        <span class="ap-footer-copy" dir="ltr">© @DateTime.Now.Year MediCare</span>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="~/js/medicare-i18n.js" asp-append-version="true"></script>
+    <script src="~/js/medicare-ui.js" asp-append-version="true"></script>
+    @await Html.PartialAsync("_ToastPartial")
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,144 @@
+@{
+    var currentArea = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var roleBadge = User.IsInRole(AppRoles.Admin) ? "مدير النظام"
+        : User.IsInRole(AppRoles.Doctor) ? "طبيب"
+        : "الاستقبال";
+    var hideNavigation = ViewData["HideNavigation"] as bool? ?? false;
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - MediCare</title>
+    <script>
+        (function () {
+            var lang = localStorage.getItem("mc_lang") === "en" ? "en" : "ar";
+            var theme = localStorage.getItem("mc_theme") === "dark" ? "dark" : "light";
+            var root = document.documentElement;
+            root.lang = lang;
+            root.dir = lang === "en" ? "ltr" : "rtl";
+            root.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link id="mcBootstrapCss" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" />
+    <script>
+        (function () {
+            if (document.documentElement.dir === "ltr") {
+                document.getElementById("mcBootstrapCss").href = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css";
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+    <link rel="stylesheet" href="~/css/medicare-theme.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    @if (!hideNavigation)
+    {
+        <div id="mcSidebarBackdrop" class="position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-25 d-none" style="z-index:1035; backdrop-filter: blur(2px);"></div>
+    }
+
+    <div class="mc-dashboard-shell @(hideNavigation ? "mc-focus-mode" : "")">
+        @if (!hideNavigation)
+        {
+            <aside id="mcSidebar" class="mc-sidebar">
+                <div class="mc-sidebar-brand">
+                    <img src="/images/clinic-logo.svg" alt="MediCare" style="width:36px;height:36px;border-radius:10px;" />
+                    <div>
+                        <div class="mc-sidebar-brand-title">MediCare</div>
+                        <div class="mc-sidebar-brand-role">@roleBadge</div>
+                    </div>
+                </div>
+
+                <nav class="mc-sidebar-nav">
+                    @if (User.IsInRole(AppRoles.Admin))
+                    {
+                        <div class="mc-sidebar-section" data-i18n="side.admin_sec">الإدارة</div>
+                        <a class="mc-sidebar-link @(currentArea=="Admin" && currentController=="Dashboard" ? "active" : "")" asp-area="Admin" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-grid"></i> <span data-i18n="side.admin_home">الرئيسية</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Admin" && currentController=="Settings" ? "active" : "")" asp-area="Admin" asp-controller="Settings" asp-action="Index"><i class="bi bi-gear"></i> <span data-i18n="side.admin_settings">إعدادات العيادة والعربون</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Admin" && currentController=="Services" ? "active" : "")" asp-area="Admin" asp-controller="Services" asp-action="Index"><i class="bi bi-clipboard2-check"></i> <span data-i18n="side.admin_services">الخدمات والأسعار</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Admin" && currentController=="Users" ? "active" : "")" asp-area="Admin" asp-controller="Users" asp-action="Index"><i class="bi bi-people"></i> <span data-i18n="side.admin_users">المستخدمون</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Admin" && currentController=="Schedules" && currentAction=="WorkingHours" ? "active" : "")" asp-area="Admin" asp-controller="Schedules" asp-action="WorkingHours"><i class="bi bi-clock"></i> <span data-i18n="side.admin_hours">مواعيد العمل</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Admin" && currentController=="Schedules" && currentAction=="Vacations" ? "active" : "")" asp-area="Admin" asp-controller="Schedules" asp-action="Vacations"><i class="bi bi-calendar-x"></i> <span data-i18n="side.admin_vacations">الإجازات (TimeOff)</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Admin" && currentController=="AuditLogs" ? "active" : "")" asp-area="Admin" asp-controller="AuditLogs" asp-action="Index"><i class="bi bi-shield-check"></i> <span data-i18n="side.admin_audit">سجل التدقيق</span></a>
+                    }
+
+                    @if (User.IsInRole(AppRoles.Reception))
+                    {
+                        <div class="mc-sidebar-section" data-i18n="side.rec_sec">الاستقبال</div>
+                        <a class="mc-sidebar-link @(currentArea=="Reception" && currentAction=="Index" ? "active" : "")" asp-area="Reception" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-display"></i> <span data-i18n="side.rec_today">لوحة اليوم</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Reception" && currentAction=="QuickBook" ? "active" : "")" asp-area="Reception" asp-controller="Dashboard" asp-action="QuickBook"><i class="bi bi-calendar-plus"></i> <span data-i18n="side.rec_quick">حجز سريع</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Reception" && currentAction=="Patients" ? "active" : "")" asp-area="Reception" asp-controller="Dashboard" asp-action="Patients"><i class="bi bi-person-lines-fill"></i> <span data-i18n="side.rec_patients">المرضى</span></a>
+                    }
+
+                    @if (User.IsInRole(AppRoles.Doctor))
+                    {
+                        <div class="mc-sidebar-section" data-i18n="side.doc_sec">الطبيب</div>
+                        <a class="mc-sidebar-link @(currentArea=="Doctor" && currentController=="Dashboard" && currentAction=="Index" ? "active" : "")" asp-area="Doctor" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-list-ol"></i> <span data-i18n="side.doc_queue">قائمة اليوم</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Doctor" && currentAction=="Schedule" ? "active" : "")" asp-area="Doctor" asp-controller="Dashboard" asp-action="Schedule"><i class="bi bi-calendar-week"></i> <span data-i18n="side.doc_schedule">مواعيدي وإجازاتي</span></a>
+                        <a class="mc-sidebar-link @(currentArea=="Doctor" && currentAction=="Patients" ? "active" : "")" asp-area="Doctor" asp-controller="Dashboard" asp-action="Patients"><i class="bi bi-journal-medical"></i> <span data-i18n="side.doc_patients">ملفات مرضاي</span></a>
+                    }
+
+                    <div class="mc-sidebar-section" data-i18n="side.acc_sec">الحساب</div>
+                    <a class="mc-sidebar-link @(currentController=="Account" && currentAction=="Profile" ? "active" : "")" asp-area="" asp-controller="Account" asp-action="Profile"><i class="bi bi-person-circle"></i> <span data-i18n="side.profile">الملف الشخصي</span></a>
+                    <a class="mc-sidebar-link" asp-area="" asp-controller="Home" asp-action="Index"><i class="bi bi-globe"></i> <span data-i18n="side.public_site">الموقع العام</span></a>
+                </nav>
+            </aside>
+        }
+
+        <div class="mc-main-wrap">
+            @if (!hideNavigation)
+            {
+                <header class="mc-topbar d-flex justify-content-between align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-3 min-w-0">
+                        <button id="mcSidebarToggle" class="btn btn-mc-outline btn-sm d-lg-none px-2 py-1" type="button" aria-label="القائمة">
+                            <i class="bi bi-list fs-5"></i>
+                        </button>
+                        <h5 class="mc-topbar-title text-truncate">@ViewData["Title"]</h5>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="ap-icon-btn" data-mc-theme-toggle data-i18n-title="nav.theme_title" title="تبديل المظهر" aria-label="Toggle theme">
+                            <i class="bi bi-moon-stars"></i>
+                        </button>
+                        <button type="button" class="mc-lang-segmented" data-mc-lang-toggle data-i18n-title="nav.lang_title" title="تبديل اللغة" aria-label="Switch language">
+                            <span class="mc-lang-opt" data-lang-opt="ar">ع</span>
+                            <span class="mc-lang-opt" data-lang-opt="en">EN</span>
+                        </button>
+                        <span class="mc-pill d-none d-md-inline-flex py-1 px-3">
+                            <span class="rounded-circle bg-success d-inline-block" style="width:7px;height:7px;"></span>
+                            <span class="small fw-semibold">@(User.Identity?.Name)</span>
+                            <span class="text-muted small">• @roleBadge</span>
+                        </span>
+                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-mc-outline btn-sm px-3">
+                                <i class="bi bi-box-arrow-left ms-1"></i> <span data-i18n="top.logout">خروج</span>
+                            </button>
+                        </form>
+                    </div>
+                </header>
+            }
+
+            <main class="mc-content">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="~/js/medicare-i18n.js" asp-append-version="true"></script>
+    <script src="~/js/medicare-ui.js" asp-append-version="true"></script>
+    @await Html.PartialAsync("_ToastPartial")
+    @await Html.PartialAsync("_StaffChatWidget")
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

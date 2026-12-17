@@ -1,0 +1,290 @@
+@if (User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Doctor) || User.IsInRole(AppRoles.Reception))
+{
+    var isFocusMode = ViewData["HideNavigation"] as bool? ?? false;
+
+    <div id="mcStaffChatRoot" data-focus-mode="@(isFocusMode ? "true" : "false")">
+        <form id="mcStaffChatTokenForm" class="d-none">
+            @Html.AntiForgeryToken()
+        </form>
+
+        <button type="button"
+                id="mcStaffChatBubble"
+                class="mc-chat-bubble"
+                aria-label="محادثة الفريق الداخلية"
+                title="محادثة الفريق الداخلية">
+            <i class="bi bi-chat-dots-fill fs-4"></i>
+            <span id="mcStaffChatBadge" class="mc-chat-badge d-none">0</span>
+        </button>
+
+        <aside id="mcStaffChatPanel" class="mc-chat-panel" aria-hidden="true">
+            <div class="mc-chat-panel-header">
+                <div>
+                    <div class="fw-bold small" style="color: var(--mc-ink);"><i class="bi bi-chat-left-text ms-2 text-primary"></i>محادثة فريق العيادة</div>
+                    <small style="color: var(--mc-ink-secondary); font-size: 0.74rem;">الإدارة • الأطباء • الاستقبال</small>
+                </div>
+                <button type="button" id="mcStaffChatClose" class="btn btn-sm btn-mc-outline px-2 py-1" aria-label="إغلاق">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            <div id="mcStaffChatMessages" class="mc-chat-messages">
+                <div class="text-center text-muted small py-4">جاري تحميل المحادثة...</div>
+            </div>
+
+            <form id="mcStaffChatForm" class="p-3 bg-white border-top" style="border-color: var(--mc-hairline) !important;">
+                <div class="mb-2">
+                    <textarea id="mcStaffChatInput"
+                              rows="2"
+                              maxlength="1000"
+                              class="form-control form-control-sm"
+                              placeholder="اكتب رسالة للفريق..."></textarea>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <small id="mcStaffChatCharCount" class="text-muted mc-num">0 / 1000</small>
+                    <button type="submit" id="mcStaffChatSendBtn" class="btn btn-sm btn-mc-primary px-3">
+                        <i class="bi bi-send-fill ms-1"></i> إرسال
+                    </button>
+                </div>
+            </form>
+        </aside>
+    </div>
+
+    <script>
+        (function () {
+            const root = document.getElementById("mcStaffChatRoot");
+            if (!root) return;
+
+            const isFocusMode = root.dataset.focusMode === "true";
+            const bubble = document.getElementById("mcStaffChatBubble");
+            const badge = document.getElementById("mcStaffChatBadge");
+            const panel = document.getElementById("mcStaffChatPanel");
+            const closeBtn = document.getElementById("mcStaffChatClose");
+            const messagesEl = document.getElementById("mcStaffChatMessages");
+            const form = document.getElementById("mcStaffChatForm");
+            const input = document.getElementById("mcStaffChatInput");
+            const charCount = document.getElementById("mcStaffChatCharCount");
+            const sendBtn = document.getElementById("mcStaffChatSendBtn");
+
+            let currentUserId = "";
+            let unreadCount = 0;
+            let latestMessageId = 0;
+            const renderedIds = new Set();
+
+            function getAntiForgeryToken() {
+                const tokenEl = document.querySelector('#mcStaffChatTokenForm input[name="__RequestVerificationToken"]');
+                return tokenEl ? tokenEl.value : "";
+            }
+
+            function escapeHtml(text) {
+                return String(text ?? "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            function setBadge(count) {
+                unreadCount = Math.max(0, count);
+                if (!badge) return;
+                if (unreadCount > 0) {
+                    badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+                    badge.classList.remove("d-none");
+                } else {
+                    badge.textContent = "0";
+                    badge.classList.add("d-none");
+                }
+            }
+
+            function scrollToBottom() {
+                if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+
+            function appendMessage(msg) {
+                if (!messagesEl || !msg || renderedIds.has(msg.id)) return;
+                if (renderedIds.size === 0) messagesEl.innerHTML = "";
+                renderedIds.add(msg.id);
+                if (msg.id > latestMessageId) latestMessageId = msg.id;
+
+                const isMine = currentUserId && msg.senderUserId === currentUserId;
+                const wrap = document.createElement("div");
+                wrap.className = `mc-chat-msg ${isMine ? "mine" : "theirs"}`;
+
+                const meta = document.createElement("div");
+                meta.className = "mc-chat-msg-meta";
+
+                const senderSpan = document.createElement("span");
+                senderSpan.className = "fw-bold";
+                senderSpan.textContent = `${msg.senderName} (${msg.senderRoleLabel})`;
+
+                const timeSpan = document.createElement("span");
+                timeSpan.textContent = msg.sentAtFormatted || "";
+
+                meta.appendChild(senderSpan);
+                meta.appendChild(timeSpan);
+
+                const bodyDiv = document.createElement("div");
+                bodyDiv.textContent = msg.body || "";
+
+                wrap.appendChild(meta);
+                wrap.appendChild(bodyDiv);
+                messagesEl.appendChild(wrap);
+            }
+
+            async function markRead(upToId) {
+                setBadge(0);
+                try {
+                    await fetch("/StaffChat/MarkRead", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "RequestVerificationToken": getAntiForgeryToken()
+                        },
+                        body: JSON.stringify({ lastReadMessageId: upToId || latestMessageId || null })
+                    });
+                } catch { }
+            }
+
+            function openPanel() {
+                if (!panel) return;
+                panel.classList.add("open");
+                panel.setAttribute("aria-hidden", "false");
+                scrollToBottom();
+                markRead(latestMessageId);
+                if (!isFocusMode && input) {
+                    input.focus();
+                }
+            }
+
+            function closePanel() {
+                if (!panel) return;
+                panel.classList.remove("open");
+                panel.setAttribute("aria-hidden", "true");
+            }
+
+            function isPanelOpen() {
+                return panel && panel.classList.contains("open");
+            }
+
+            async function loadInitialState() {
+                try {
+                    const res = await fetch("/StaffChat/State");
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    currentUserId = data.currentUserId || "";
+                    latestMessageId = data.latestMessageId || 0;
+                    renderedIds.clear();
+                    messagesEl.innerHTML = "";
+                    if (!data.messages || !data.messages.length) {
+                        messagesEl.innerHTML = '<div class="text-center text-muted small py-4">لا توجد رسائل بعد. ابدأ محادثة الفريق!</div>';
+                    } else {
+                        data.messages.forEach(appendMessage);
+                    }
+                    setBadge(isPanelOpen() ? 0 : (data.unreadCount || 0));
+                    if (isPanelOpen()) scrollToBottom();
+                } catch { }
+            }
+
+            bubble.addEventListener("click", () => {
+                if (isPanelOpen()) closePanel();
+                else openPanel();
+            });
+
+            closeBtn.addEventListener("click", closePanel);
+
+            input.addEventListener("input", () => {
+                const len = input.value.length;
+                if (charCount) charCount.textContent = `${len} / 1000`;
+            });
+
+            input.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    form.requestSubmit();
+                }
+            });
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const trimmed = input.value.trim();
+                if (!trimmed) {
+                    if (window.toastr) toastr.warning("لا يمكن إرسال رسالة فارغة.");
+                    return;
+                }
+                if (trimmed.length > 1000) {
+                    if (window.toastr) toastr.warning("الرسالة يجب ألا تتجاوز 1000 حرف.");
+                    return;
+                }
+
+                sendBtn.disabled = true;
+                try {
+                    const res = await fetch("/StaffChat/Send", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "RequestVerificationToken": getAntiForgeryToken()
+                        },
+                        body: JSON.stringify({ body: trimmed })
+                    });
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        if (window.toastr) toastr.error(escapeHtml(err.error || "تعذر إرسال الرسالة."));
+                        return;
+                    }
+                    const created = await res.json();
+                    appendMessage(created);
+                    scrollToBottom();
+                    input.value = "";
+                    if (charCount) charCount.textContent = "0 / 1000";
+                } finally {
+                    sendBtn.disabled = false;
+                }
+            });
+
+            const chatConn = new signalR.HubConnectionBuilder()
+                .withUrl("/hubs/reception")
+                .withAutomaticReconnect()
+                .build();
+
+            chatConn.on("StaffMessageReceived", (msg) => {
+                const wasNew = msg && !renderedIds.has(msg.id);
+                appendMessage(msg);
+                window.dispatchEvent(new CustomEvent("mc:staff-message", { detail: msg }));
+
+                if (!wasNew || !msg) return;
+
+                if (isPanelOpen()) {
+                    scrollToBottom();
+                    if (msg.senderUserId !== currentUserId) {
+                        markRead(msg.id);
+                    }
+                } else if (msg.senderUserId !== currentUserId) {
+                    setBadge(unreadCount + 1);
+                    if (window.toastr) {
+                        const rawBody = String(msg.body || "");
+                        const excerpt = rawBody.length > 70 ? rawBody.slice(0, 70) + "..." : rawBody;
+                        toastr.info(
+                            escapeHtml(excerpt),
+                            escapeHtml(`${msg.senderName} (${msg.senderRoleLabel})`),
+                            {
+                                onclick: () => openPanel()
+                            }
+                        );
+                    }
+                }
+            });
+
+            chatConn.onreconnected(() => {
+                chatConn.invoke("JoinStaffChatGroup").catch(() => { });
+                loadInitialState();
+            });
+
+            window.__mcStaffChatConnection = chatConn;
+            chatConn.start()
+                .then(() => chatConn.invoke("JoinStaffChatGroup"))
+                .catch(() => { });
+
+            loadInitialState();
+        })();
+    </script>
+}

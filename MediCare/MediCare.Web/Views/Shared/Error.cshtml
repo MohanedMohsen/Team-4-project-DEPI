@@ -1,0 +1,30 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "حدث خطأ";
+}
+
+<section class="pt-5 mt-5 pb-5">
+    <div class="container pt-4 pb-4">
+        <div class="row justify-content-center">
+            <div class="col-lg-6">
+                <div class="mc-card p-4 p-md-5 text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:56px;height:56px;background:rgba(201,52,45,0.1);color:var(--mc-danger);">
+                        <i class="bi bi-exclamation-triangle fs-3"></i>
+                    </div>
+                    <h4 class="fw-bold mb-2" data-i18n="error.title">تعذر إتمام الطلب</h4>
+                    <p class="small mb-4" style="color: var(--mc-ink-secondary);" data-i18n="error.desc">حدث خطأ غير متوقع أثناء معالجة طلبك.</p>
+                    @if (Model.ShowRequestId)
+                    {
+                        <div class="mc-inset-box p-2 px-3 d-inline-block small mb-4">
+                            <span style="color: var(--mc-ink-secondary);" data-i18n="error.req_id">معرف الطلب:</span>
+                            <code dir="ltr">@Model.RequestId</code>
+                        </div>
+                    }
+                    <div>
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-mc-primary btn-mc-pill px-4" data-i18n="error.home">العودة للرئيسية</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
