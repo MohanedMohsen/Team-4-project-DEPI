@@ -1,0 +1,44 @@
+@model List<Patient>
+@{
+    ViewData["Title"] = "مرضاي";
+}
+
+<div class="mc-card overflow-hidden">
+    <div class="p-4 border-bottom" style="border-color: var(--mc-hairline) !important;">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input name="search" value="@ViewBag.Search" class="form-control" placeholder="ابحث بالاسم أو رقم الموبايل..." />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-mc-primary w-100">بحث</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table mc-table">
+            <thead><tr><th>الاسم</th><th>الموبايل</th><th>السن</th><th>الحساسية</th><th>الأمراض المزمنة</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">
+                            @p.FullName
+                            @if (p.IsPhoneVerified)
+                            {
+                                <i class="bi bi-patch-check-fill text-success" title="رقم مؤكد"></i>
+                            }
+                        </td>
+                        <td dir="ltr" class="mc-num">@p.Phone</td>
+                        <td class="mc-num">@(p.Age.HasValue ? $"{p.Age.Value} سنة" : "-")</td>
+                        <td class="text-danger small">@(p.Allergies ?? "-")</td>
+                        <td class="small" style="color: var(--mc-ink-secondary);">@(p.ChronicConditions ?? "-")</td>
+                        <td class="text-start">
+                            <a asp-action="PatientDetails" asp-route-id="@p.Id" class="btn btn-sm btn-mc-outline">ملف المريض</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

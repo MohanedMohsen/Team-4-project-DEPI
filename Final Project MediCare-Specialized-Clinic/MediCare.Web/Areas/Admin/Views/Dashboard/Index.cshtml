@@ -1,0 +1,68 @@
+@{
+    ViewData["Title"] = "لوحة الإدارة الرئيسية";
+}
+
+<div class="ap-stat-strip">
+    <div class="ap-stat-cell">
+        <div class="ap-stat-label">الأطباء المسجلون</div>
+        <div class="ap-stat-value">@ViewBag.DoctorsCount</div>
+    </div>
+    <div class="ap-stat-cell">
+        <div class="ap-stat-label">الخدمات النشطة</div>
+        <div class="ap-stat-value" style="color: var(--ap-success);">@ViewBag.ServicesCount</div>
+    </div>
+    <div class="ap-stat-cell dark">
+        <div class="ap-stat-label">مواعيد اليوم</div>
+        <div class="ap-stat-value">@ViewBag.TodayBookingsCount</div>
+    </div>
+</div>
+
+<div class="mb-2">
+    <h6 class="fw-semibold mb-1" style="color: var(--ap-ink);">إدارة العيادة</h6>
+    <p class="small mb-3" style="color: var(--ap-ink-secondary);">إعدادات النظام العامة، الخدمات، حسابات الفريق الطبي، والجداول الزمنية</p>
+</div>
+
+<div class="ap-surface overflow-hidden">
+    <a asp-controller="Settings" asp-action="Index" class="ap-settings-group-link">
+        <div>
+            <div class="fw-semibold">إعدادات العيادة والعربون</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">اسم العيادة، العنوان، مهل الإلغاء، سياسة العربون، وتعليمات الدفع</div>
+        </div>
+        <i class="bi bi-chevron-left text-muted"></i>
+    </a>
+    <a asp-controller="Services" asp-action="Index" class="ap-settings-group-link">
+        <div>
+            <div class="fw-semibold">الخدمات والأسعار</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">إضافة الكشوفات والاستشارات وتحديد المدة والسعر والتفعيل</div>
+        </div>
+        <i class="bi bi-chevron-left text-muted"></i>
+    </a>
+    <a asp-controller="Users" asp-action="Index" class="ap-settings-group-link">
+        <div>
+            <div class="fw-semibold">المستخدمون وتوقيعات الأطباء</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">إدارة الأطباء والاستقبال وقوالب الروشتة A4 والمنطقة الآمنة</div>
+        </div>
+        <i class="bi bi-chevron-left text-muted"></i>
+    </a>
+    <a asp-controller="Schedules" asp-action="WorkingHours" class="ap-settings-group-link">
+        <div>
+            <div class="fw-semibold">مواعيد العمل الأسبوعية</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">تحديد أيام وساعات عمل كل طبيب وفترات الاستراحة</div>
+        </div>
+        <i class="bi bi-chevron-left text-muted"></i>
+    </a>
+    <a asp-controller="Schedules" asp-action="Vacations" class="ap-settings-group-link">
+        <div>
+            <div class="fw-semibold">الإجازات (TimeOff)</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">تسجيل إجازات الأطباء والتحقق من تعارض المواعيد المحجوزة</div>
+        </div>
+        <i class="bi bi-chevron-left text-muted"></i>
+    </a>
+    <a asp-controller="AuditLogs" asp-action="Index" class="ap-settings-group-link">
+        <div>
+            <div class="fw-semibold">سجل التدقيق (Audit Log)</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">متابعة العمليات المسجلة داخل النظام</div>
+        </div>
+        <i class="bi bi-chevron-left text-muted"></i>
+    </a>
+</div>

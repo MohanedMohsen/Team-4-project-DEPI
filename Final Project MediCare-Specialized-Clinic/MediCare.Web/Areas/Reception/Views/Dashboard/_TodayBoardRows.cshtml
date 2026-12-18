@@ -1,0 +1,113 @@
+@model IReadOnlyList<ReceptionBoardItemDto>
+@{
+    var returnDateStr = (ViewBag.SelectedDate is DateOnly sd ? sd : DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy-MM-dd");
+    int? returnDoctorId = ViewBag.SelectedDoctorId as int?;
+}
+
+@if (Model.Count == 0)
+{
+    <tr>
+        <td colspan="8" class="text-center py-5 text-muted">لا توجد مواعيد مسجلة لهذا اليوم</td>
+    </tr>
+}
+else
+{
+    @foreach (var item in Model)
+    {
+        <tr class="mc-board-row" data-appointment-id="@item.AppointmentId">
+            <td class="fw-semibold mc-num">@Html.FormatTime12(item.StartAt)</td>
+            <td>
+                <div class="fw-semibold">
+                    @item.PatientName
+                    @if (item.IsPhoneVerified)
+                    {
+                        <i class="bi bi-patch-check-fill text-success" title="رقم مؤكد"></i>
+                    }
+                </div>
+                <small class="mc-num" style="color: var(--mc-ink-secondary);" dir="ltr">@item.PatientPhone</small>
+            </td>
+            <td>د. @item.DoctorName</td>
+            <td>@item.ServiceName</td>
+            <td><status-badge appointment-status="@item.Status"></status-badge></td>
+            <td>
+                @if (item.QueuePosition.HasValue)
+                {
+                    <span class="badge bg-dark rounded-pill mc-num">#@item.QueuePosition</span>
+                }
+                else
+                {
+                    <span class="text-muted small">-</span>
+                }
+            </td>
+            <td>
+                <div class="d-flex flex-wrap gap-1 mb-1">
+                    <status-badge deposit-status="@item.DepositStatus"></status-badge>
+                    <status-badge invoice-status="@item.InvoiceStatus"></status-badge>
+                </div>
+                <div class="small fw-semibold mc-num">@item.InvoicePaid.ToString("N0") / @item.InvoiceTotal.ToString("N0") ج.م</div>
+                @if (item.InvoicePaidAt.HasValue)
+                {
+                    <div class="small mc-num" style="color: var(--mc-ink-secondary);">سُدد في: @Html.FormatTime12(item.InvoicePaidAt.Value.ToLocalTime())</div>
+                }
+                @if (item.InvoiceRemaining > 0 && item.Status != AppointmentStatus.Cancelled)
+                {
+                    <div class="small text-danger fw-semibold mc-num">متبقي @item.InvoiceRemaining.ToString("N0") ج.م</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(item.InvoiceNote))
+                {
+                    <div class="small" style="color: var(--mc-ink-secondary);">@item.InvoiceNote</div>
+                }
+            </td>
+            <td>
+                <div class="d-flex flex-wrap gap-1">
+                    @if (item.Status == AppointmentStatus.Confirmed)
+                    {
+                        <form asp-action="CheckIn" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                            <input type="hidden" name="returnDate" value="@returnDateStr" />
+                            <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                            <button type="submit" class="btn btn-sm btn-mc-primary rounded-3">وصول</button>
+                        </form>
+                    }
+                    @if (item.InvoiceRemaining > 0 && item.Status != AppointmentStatus.Cancelled)
+                    {
+                        <button type="button"
+                                class="btn btn-sm btn-outline-success rounded-3"
+                                onclick="openRecordPaymentModal(@item.AppointmentId, @item.InvoiceRemaining.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), '@item.PatientName (@item.PatientPhone) — @item.ServiceName')">
+                            تحصيل المتبقي
+                        </button>
+                    }
+                    @if (item.DepositStatus == DepositStatus.Pending)
+                    {
+                        <form asp-action="ConfirmDeposit" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                            <input type="hidden" name="method" value="@(item.DepositMethod ?? PaymentMethod.InstaPay)" />
+                            <input type="hidden" name="returnDate" value="@returnDateStr" />
+                            <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                            <button type="submit" class="btn btn-sm btn-success rounded-3">تأكيد العربون</button>
+                        </form>
+                        <form asp-action="WaiveDeposit" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                            <input type="hidden" name="returnDate" value="@returnDateStr" />
+                            <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                            <button type="submit" class="btn btn-sm btn-outline-info rounded-3">إعفاء</button>
+                        </form>
+                    }
+                    @if (item.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed or AppointmentStatus.CheckedIn)
+                    {
+                        <form asp-action="CancelAppointment" method="post" class="m-0" onsubmit="return mcConfirmSubmit(this, 'إلغاء الموعد؟')">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="appointmentId" value="@item.AppointmentId" />
+                            <input type="hidden" name="returnDate" value="@returnDateStr" />
+                            <input type="hidden" name="returnDoctorId" value="@returnDoctorId" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">إلغاء</button>
+                        </form>
+                    }
+                </div>
+            </td>
+        </tr>
+    }
+}

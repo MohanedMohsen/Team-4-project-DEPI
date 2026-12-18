@@ -1,0 +1,271 @@
+@model ReceptionTodaySummaryDto
+@{
+    ViewData["Title"] = "لوحة الاستقبال اليومية";
+    DateOnly selectedDate = ViewBag.SelectedDate;
+    int? selectedDoctorId = ViewBag.SelectedDoctorId;
+    var doctors = ViewBag.Doctors as List<Doctor> ?? new();
+    var settings = ViewBag.Settings as ClinicSettings;
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var prevDate = selectedDate.AddDays(-1);
+    var nextDate = selectedDate.AddDays(1);
+}
+
+<div class="ap-stat-strip">
+    <div class="ap-stat-cell">
+        <div class="ap-stat-label">حجوزات اليوم المختار</div>
+        <div id="kpiTodayBookings" class="ap-stat-value" style="color: var(--ap-blue);">@Model.TodayBookings</div>
+    </div>
+    <div class="ap-stat-cell">
+        <div class="ap-stat-label">وصلوا العيادة (Checked-in)</div>
+        <div id="kpiCheckedInCount" class="ap-stat-value">@Model.CheckedInCount</div>
+    </div>
+    <div class="ap-stat-cell">
+        <div class="ap-stat-label">المتبقيين</div>
+        <div id="kpiRemainingCount" class="ap-stat-value" style="color: var(--ap-warning);">@Model.RemainingCount</div>
+    </div>
+    <div class="ap-stat-cell dark">
+        <div class="ap-stat-label">المحصل في اليوم المختار</div>
+        <div id="kpiMoneyCollected" class="ap-stat-value">@Model.MoneyCollectedToday.ToString("N0") ج.م</div>
+    </div>
+</div>
+
+@if (settings is not null)
+{
+    <div class="ap-inset p-3 px-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-medium small" style="color: var(--ap-ink-secondary);">تعليمات طرق الدفع المعتمدة</span>
+            <button class="btn btn-sm btn-ap-outline py-1 px-3" type="button" data-bs-toggle="collapse" data-bs-target="#paymentInstructionsBox">عرض / إخفاء</button>
+        </div>
+        <div class="collapse mt-3" id="paymentInstructionsBox">
+            <div class="row g-2 small">
+                <div class="col-md-3"><div class="p-2 px-3 bg-white rounded-3 border" style="border-color: var(--ap-hairline-light) !important;"><strong>كاش:</strong> @settings.CashInstructions</div></div>
+                <div class="col-md-3"><div class="p-2 px-3 bg-white rounded-3 border" style="border-color: var(--ap-hairline-light) !important;"><strong>فودافون كاش:</strong> @settings.VodafoneCashInstructions</div></div>
+                <div class="col-md-3"><div class="p-2 px-3 bg-white rounded-3 border" style="border-color: var(--ap-hairline-light) !important;"><strong>إنستاباي:</strong> @settings.InstaPayInstructions</div></div>
+                <div class="col-md-3"><div class="p-2 px-3 bg-white rounded-3 border" style="border-color: var(--ap-hairline-light) !important;"><strong>تحويل بنكي:</strong> @settings.BankTransferInstructions</div></div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="ap-surface overflow-hidden">
+    <div class="p-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3" style="border-color: var(--ap-hairline-light) !important;">
+        <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+            <a asp-action="Index"
+               asp-route-date="@prevDate.ToString("yyyy-MM-dd")"
+               asp-route-doctorId="@selectedDoctorId"
+               class="btn btn-sm btn-ap-outline">
+                <i class="bi bi-chevron-right"></i> اليوم السابق
+            </a>
+            <input type="date" name="date" value="@selectedDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm mc-num" style="width:auto;" onchange="this.form.submit()" />
+            <a asp-action="Index"
+               asp-route-date="@nextDate.ToString("yyyy-MM-dd")"
+               asp-route-doctorId="@selectedDoctorId"
+               class="btn btn-sm btn-ap-outline">
+                اليوم التالي <i class="bi bi-chevron-left"></i>
+            </a>
+            @if (selectedDate != today)
+            {
+                <a asp-action="Index"
+                   asp-route-date="@today.ToString("yyyy-MM-dd")"
+                   asp-route-doctorId="@selectedDoctorId"
+                   class="btn btn-sm btn-ap-outline text-primary">
+                    اليوم
+                </a>
+            }
+            <select name="doctorId" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">كل الأطباء</option>
+                @foreach (var d in doctors)
+                {
+                    <option value="@d.Id" selected="@(selectedDoctorId == d.Id)">د. @d.User.FullName</option>
+                }
+            </select>
+            <button type="submit" class="btn btn-sm btn-ap-outline">تصفية</button>
+        </form>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-success btn-sm rounded-3 px-3" data-bs-toggle="modal" data-bs-target="#recordPaymentModal">
+                تسجيل دفعة
+            </button>
+            <a asp-action="QuickBook"
+               asp-route-date="@selectedDate.ToString("yyyy-MM-dd")"
+               asp-route-doctorId="@selectedDoctorId"
+               class="btn btn-ap-primary btn-sm rounded-3 px-3">
+                حجز سريع
+            </a>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table mc-table">
+            <thead>
+                <tr>
+                    <th>الموعد</th>
+                    <th>المريض</th>
+                    <th>الطبيب</th>
+                    <th>الخدمة</th>
+                    <th>الحالة</th>
+                    <th>الطابور</th>
+                    <th>العربون / الفاتورة</th>
+                    <th>إجراءات</th>
+                </tr>
+            </thead>
+            <tbody id="receptionBoardBody">
+                @await Html.PartialAsync("_TodayBoardRows", Model.Items)
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="ap-surface overflow-hidden mt-4">
+    <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--ap-hairline-light) !important;">
+        <h6 class="fw-semibold mb-0">بانتظار التأكيد</h6>
+        <span id="receptionPendingCount" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill mc-num">
+            @Model.PendingCount
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table mc-table">
+            <thead>
+                <tr>
+                    <th>الموعد</th>
+                    <th>المريض</th>
+                    <th>الطبيب</th>
+                    <th>الخدمة</th>
+                    <th>الحالة / العربون</th>
+                    <th>إجراءات</th>
+                </tr>
+            </thead>
+            <tbody id="receptionPendingBody">
+                @await Html.PartialAsync("_PendingBoardRows", Model.PendingItems)
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Single Record Payment Modal -->
+<div class="modal fade" id="recordPaymentModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">تسجيل دفعة مالية</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="RecordPayment" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnDate" value="@selectedDate.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="returnDoctorId" value="@selectedDoctorId" />
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">المريض / الموعد</label>
+                        <select name="appointmentId" id="rpAppointmentSelect" class="form-select" required>
+                            @foreach (var item in Model.Items.Concat(Model.PendingItems).Where(i => i.Status != AppointmentStatus.Cancelled && i.InvoiceRemaining > 0))
+                            {
+                                <option value="@item.AppointmentId" data-rem="@item.InvoiceRemaining">
+                                    @item.PatientName (@item.PatientPhone) — @item.ServiceName (متبقي @item.InvoiceRemaining.ToString("0") ج.م)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">المبلغ (ج.م)</label>
+                        <input name="amount" id="rpAmountInput" type="number" step="0.01" min="0.01" class="form-control mc-num" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">طريقة الدفع</label>
+                        <select name="method" class="form-select">
+                            <option value="@PaymentMethod.Cash">كاش (Cash)</option>
+                            <option value="@PaymentMethod.VodafoneCash">فودافون كاش (VodafoneCash)</option>
+                            <option value="@PaymentMethod.InstaPay">إنستاباي (InstaPay)</option>
+                            <option value="@PaymentMethod.BankTransfer">تحويل بنكي (BankTransfer)</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">ملاحظة (اختياري)</label>
+                        <input name="note" id="rpNoteInput" type="text" maxlength="500" class="form-control" placeholder="مثال: سداد باقي الكشف" />
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-ap-outline" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-ap-primary">تسجيل الدفعة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const rpSelect = document.getElementById("rpAppointmentSelect");
+        const rpAmount = document.getElementById("rpAmountInput");
+        const rpNote = document.getElementById("rpNoteInput");
+        if (rpSelect && rpAmount) {
+            const syncAmt = () => {
+                const opt = rpSelect.selectedOptions[0];
+                if (opt) rpAmount.value = opt.dataset.rem || "";
+            };
+            rpSelect.addEventListener("change", syncAmt);
+            syncAmt();
+        }
+
+        function openRecordPaymentModal(appointmentId, remaining, label) {
+            if (!rpSelect || !rpAmount) return;
+            let opt = Array.from(rpSelect.options).find(o => o.value === String(appointmentId));
+            if (!opt) {
+                opt = document.createElement("option");
+                opt.value = String(appointmentId);
+                opt.dataset.rem = String(remaining);
+                opt.textContent = `${label} (متبقي ${remaining} ج.م)`;
+                rpSelect.appendChild(opt);
+            } else {
+                opt.dataset.rem = String(remaining);
+            }
+            rpSelect.value = String(appointmentId);
+            rpAmount.value = String(remaining);
+            if (rpNote) rpNote.value = "";
+            const modalEl = document.getElementById("recordPaymentModal");
+            if (modalEl && window.bootstrap) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            }
+        }
+
+        const selectedDate = "@selectedDate.ToString("yyyy-MM-dd")";
+        const selectedDoctorId = "@(selectedDoctorId?.ToString() ?? "")";
+
+        async function refreshBoard() {
+            const [boardRes, pendingRes, countersRes] = await Promise.all([
+                fetch(`/Reception/Dashboard/GetBoardPartial?date=${selectedDate}&doctorId=${selectedDoctorId}`),
+                fetch(`/Reception/Dashboard/GetPendingBoardPartial?date=${selectedDate}&doctorId=${selectedDoctorId}`),
+                fetch(`/Reception/Dashboard/GetDayCounters?date=${selectedDate}&doctorId=${selectedDoctorId}`)
+            ]);
+            if (boardRes.ok) {
+                const tbody = document.getElementById("receptionBoardBody");
+                tbody.innerHTML = await boardRes.text();
+                tbody.querySelectorAll("tr").forEach(tr => tr.classList.add("mc-row-updated"));
+            }
+            if (pendingRes.ok) {
+                const pendingBody = document.getElementById("receptionPendingBody");
+                if (pendingBody) {
+                    pendingBody.innerHTML = await pendingRes.text();
+                    pendingBody.querySelectorAll("tr").forEach(tr => tr.classList.add("mc-row-updated"));
+                }
+            }
+            if (countersRes.ok) {
+                const c = await countersRes.json();
+                const bEl = document.getElementById("kpiTodayBookings");
+                const chkEl = document.getElementById("kpiCheckedInCount");
+                const remEl = document.getElementById("kpiRemainingCount");
+                const pEl = document.getElementById("receptionPendingCount");
+                const mEl = document.getElementById("kpiMoneyCollected");
+                if (bEl) bEl.textContent = c.todayBookings;
+                if (chkEl) chkEl.textContent = c.checkedInCount;
+                if (remEl) remEl.textContent = c.remainingCount;
+                if (pEl) pEl.textContent = c.pendingCount;
+                if (mEl) mEl.textContent = `${c.moneyCollectedToday} ج.م`;
+            }
+        }
+
+        const connection = new signalR.HubConnectionBuilder().withUrl("/hubs/reception").withAutomaticReconnect().build();
+        connection.on("QueueUpdated", () => refreshBoard());
+        connection.start().then(() => connection.invoke("JoinReceptionGroup")).catch(() => {});
+    </script>
+}

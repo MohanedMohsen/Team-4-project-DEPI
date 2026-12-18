@@ -1,0 +1,62 @@
+@model List<(ApplicationUser User, string Role)>
+@{
+    ViewData["Title"] = "إدارة المستخدمين والأدوار";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h5 class="fw-bold mb-0">حسابات النظام</h5>
+        <div class="small" style="color: var(--mc-ink-secondary);">إدارة الأطباء وموظفي الاستقبال والمديرين</div>
+    </div>
+    <a asp-action="Create" class="btn btn-mc-primary"><i class="bi bi-person-plus ms-1"></i> إضافة مستخدم جديد</a>
+</div>
+
+<div class="mc-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table mc-table">
+            <thead>
+                <tr>
+                    <th>الاسم</th>
+                    <th>البريد الإلكتروني</th>
+                    <th>الموبايل</th>
+                    <th>الدور</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@item.User.FullName</td>
+                        <td dir="ltr" class="small" style="color: var(--mc-ink-secondary);">@item.User.Email</td>
+                        <td dir="ltr" class="mc-num">@item.User.PhoneNumber</td>
+                        <td><span class="badge bg-primary-subtle text-primary-emphasis rounded-pill">@item.Role</span></td>
+                        <td>
+                            @if (item.User.IsActive)
+                            {
+                                <span class="badge bg-success-subtle text-success-emphasis rounded-pill">نشط</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill">معطل</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <a asp-action="Edit" asp-route-id="@item.User.Id" class="btn btn-sm btn-mc-outline">تعديل</a>
+                                <form asp-action="ToggleActive" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.User.Id" />
+                                    <button type="submit" class="btn btn-sm btn-mc-outline">
+                                        @(item.User.IsActive ? "تعطيل" : "تفعيل")
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

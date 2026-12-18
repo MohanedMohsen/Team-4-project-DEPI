@@ -1,0 +1,127 @@
+@model ClinicSettingsVm
+@{
+    ViewData["Title"] = "إعدادات العيادة والعربون";
+}
+
+<form asp-action="Index" method="post" enctype="multipart/form-data">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 py-2 small mb-4"></div>
+
+    <div class="ap-settings-row">
+        <div>
+            <div class="fw-semibold mb-1">البيانات الأساسية للعيادة</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">الاسم التجاري، رقم الهاتف وواتساب، وعنوان العيادة الظاهر للمرضى.</div>
+        </div>
+        <div class="ap-surface p-4">
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label asp-for="ClinicName" class="form-label">اسم العيادة</label>
+                    <input asp-for="ClinicName" class="form-control" />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Phone" class="form-label">هاتف العيادة / واتساب</label>
+                    <input asp-for="Phone" class="form-control mc-num" dir="ltr" />
+                </div>
+            </div>
+            <div>
+                <label asp-for="Address" class="form-label">العنوان</label>
+                <input asp-for="Address" class="form-control" />
+            </div>
+        </div>
+    </div>
+
+    <div class="ap-settings-row">
+        <div>
+            <div class="fw-semibold mb-1">قواعد الحجز والربط</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">مهلة الإلغاء، صلاحية الحجز المعلق، الرابط العام، ومعرّف واتساب.</div>
+        </div>
+        <div class="ap-surface p-4">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label asp-for="CancelWindowHours" class="form-label">مهلة الإلغاء (ساعة)</label>
+                    <input asp-for="CancelWindowHours" type="number" class="form-control mc-num" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="PendingExpiryMinutes" class="form-label">مهلة المعلق (دقيقة)</label>
+                    <input asp-for="PendingExpiryMinutes" type="number" min="5" max="1440" class="form-control mc-num" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="PublicSlug" class="form-label">الرابط العام (Slug)</label>
+                    <input asp-for="PublicSlug" class="form-control" dir="ltr" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="WhatsAppPhoneNumberId" class="form-label">WhatsApp Phone ID</label>
+                    <input asp-for="WhatsAppPhoneNumberId" class="form-control" dir="ltr" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ap-settings-row">
+        <div>
+            <div class="fw-semibold mb-1">سياسة العربون وطرق الدفع</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">عند التعطيل يُؤكد الحجز مباشرة، وعند التفعيل يبقى معلقاً حتى السداد أو الإعفاء.</div>
+        </div>
+        <div class="ap-surface p-4">
+            <div class="row g-3 mb-3 align-items-center">
+                <div class="col-md-7">
+                    <div class="form-check form-switch">
+                        <input asp-for="DepositEnabled" class="form-check-input" id="depositEnabledSwitch" />
+                        <label class="form-check-label fw-semibold" for="depositEnabledSwitch">تفعيل طلب العربون للحجوزات</label>
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="DepositPercent" class="form-label">نسبة العربون (%)</label>
+                    <input asp-for="DepositPercent" type="number" step="0.5" class="form-control mc-num" />
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="CashInstructions" class="form-label small">تعليمات الدفع كاش (Cash)</label>
+                    <textarea asp-for="CashInstructions" rows="2" class="form-control"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="VodafoneCashInstructions" class="form-label small">تعليمات فودافون كاش (VodafoneCash)</label>
+                    <textarea asp-for="VodafoneCashInstructions" rows="2" class="form-control"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="InstaPayInstructions" class="form-label small">تعليمات إنستاباي (InstaPay)</label>
+                    <textarea asp-for="InstaPayInstructions" rows="2" class="form-control"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="BankTransferInstructions" class="form-label small">تعليمات التحويل البنكي (BankTransfer)</label>
+                    <textarea asp-for="BankTransferInstructions" rows="2" class="form-control"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ap-settings-row">
+        <div>
+            <div class="fw-semibold mb-1">الهوية البصرية و SEO</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">عنوان الصفحة لمحركات البحث وشعار العيادة.</div>
+        </div>
+        <div class="ap-surface p-4">
+            <div class="mb-3">
+                <label asp-for="SeoTitle" class="form-label">عنوان SEO</label>
+                <input asp-for="SeoTitle" class="form-control" />
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="HeroDoctorImage" class="form-label">صورة الطبيب الرئيسية</label>
+                    <input asp-for="HeroDoctorImage" type="file" accept="image/*" class="form-control" />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="ClinicLogoImage" class="form-label">شعار العيادة</label>
+                    <input asp-for="ClinicLogoImage" type="file" accept="image/*" class="form-control" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="pt-4 d-flex justify-content-end">
+        <button type="submit" class="btn btn-ap-primary btn-ap-pill px-5">حفظ الإعدادات</button>
+    </div>
+</form>

@@ -1,0 +1,63 @@
+@model MediCare.Web.Models.ProfileViewModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "الملف الشخصي";
+}
+
+<form asp-action="Profile" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 py-2 small mb-4"></div>
+
+    <div class="ap-settings-row">
+        <div>
+            <div class="fw-semibold mb-1">بيانات الحساب</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">الاسم الظاهر في النظام ورقم التواصل واللغة المفضلة.</div>
+        </div>
+        <div class="ap-surface p-4">
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label">الاسم الكامل</label>
+                <input asp-for="FullName" class="form-control" />
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label">البريد الإلكتروني</label>
+                    <input asp-for="Email" class="form-control" dir="ltr" readonly />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="PhoneNumber" class="form-label">الموبايل</label>
+                    <input asp-for="PhoneNumber" class="form-control mc-num" dir="ltr" />
+                </div>
+            </div>
+            <div>
+                <label asp-for="PreferredLanguage" class="form-label">اللغة المفضلة</label>
+                <select asp-for="PreferredLanguage" class="form-select">
+                    <option value="ar">العربية</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="ap-settings-row">
+        <div>
+            <div class="fw-semibold mb-1">الأمان وكلمة المرور</div>
+            <div class="small" style="color: var(--ap-ink-secondary);">اترك الحقول فارغة إذا لم ترغب في تغيير كلمة المرور الحالية.</div>
+        </div>
+        <div class="ap-surface p-4">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="CurrentPassword" class="form-label">كلمة المرور الحالية</label>
+                    <input asp-for="CurrentPassword" type="password" class="form-control" dir="ltr" />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="NewPassword" class="form-label">كلمة المرور الجديدة</label>
+                    <input asp-for="NewPassword" type="password" class="form-control" dir="ltr" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="pt-4 d-flex justify-content-end">
+        <button type="submit" class="btn btn-ap-primary btn-ap-pill px-5">حفظ التعديلات</button>
+    </div>
+</form>

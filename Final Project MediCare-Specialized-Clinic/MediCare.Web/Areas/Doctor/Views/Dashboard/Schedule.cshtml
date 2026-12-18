@@ -1,0 +1,103 @@
+@{
+    ViewData["Title"] = "مواعيد عملي وإجازاتي";
+    var doctor = ViewBag.Doctor as Doctor;
+    var hours = ViewBag.WorkingHours as List<WorkingHour> ?? new();
+    var timeOffs = ViewBag.TimeOffs as List<TimeOff> ?? new();
+    string[] dayNames = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="mc-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">إضافة فترة عمل أسبوعية</h5>
+            <form asp-action="AddWorkingHour" method="post" class="row g-2 align-items-end">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="doctorId" value="@doctor?.Id" />
+                <div class="col-md-4">
+                    <label class="form-label small">اليوم</label>
+                    <select name="dayOfWeek" class="form-select">
+                        @for (int i = 0; i < 7; i++) { <option value="@i">@dayNames[i]</option> }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">من</label>
+                    <input name="startTime" type="time" value="10:00" class="form-control mc-num" required />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">إلى</label>
+                    <input name="endTime" type="time" value="18:00" class="form-control mc-num" required />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-mc-primary w-100">حفظ</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="mc-card overflow-hidden">
+            <div class="p-4 border-bottom" style="border-color: var(--mc-hairline) !important;">
+                <h5 class="fw-bold mb-0">الجدول المسجل</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table mc-table">
+                    <thead><tr><th>اليوم</th><th>من</th><th>إلى</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in hours)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@dayNames[h.DayOfWeek]</td>
+                                <td class="mc-num">@Html.FormatTime12(h.StartTime)</td>
+                                <td class="mc-num">@Html.FormatTime12(h.EndTime)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="mc-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">تسجيل إجازة (TimeOff)</h5>
+            <form asp-action="AddTimeOff" method="post" class="row g-2 align-items-end">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="doctorId" value="@doctor?.Id" />
+                <div class="col-md-4">
+                    <label class="form-label small">من</label>
+                    <input name="fromDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control mc-num" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">إلى</label>
+                    <input name="toDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control mc-num" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">السبب</label>
+                    <input name="reason" class="form-control" placeholder="إجازة" />
+                </div>
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-mc-primary">تسجيل الإجازة</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="mc-card overflow-hidden">
+            <div class="p-4 border-bottom" style="border-color: var(--mc-hairline) !important;">
+                <h5 class="fw-bold mb-0">الإجازات</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table mc-table">
+                    <thead><tr><th>من</th><th>إلى</th><th>السبب</th></tr></thead>
+                    <tbody>
+                        @foreach (var v in timeOffs)
+                        {
+                            <tr>
+                                <td class="mc-num">@v.FromDate.ToString("yyyy/MM/dd")</td>
+                                <td class="mc-num">@v.ToDate.ToString("yyyy/MM/dd")</td>
+                                <td>@v.Reason</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

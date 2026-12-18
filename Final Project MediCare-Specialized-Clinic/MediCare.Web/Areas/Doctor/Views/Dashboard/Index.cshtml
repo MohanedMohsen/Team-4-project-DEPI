@@ -1,0 +1,278 @@
+@model DoctorDashboardVm
+@{
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var selectedDate = Model.SelectedDate;
+    var prevDate = selectedDate.AddDays(-1);
+    var nextDate = selectedDate.AddDays(1);
+    var selectedDateStr = selectedDate.ToString("yyyy-MM-dd");
+    ViewData["Title"] = $"قائمة {(selectedDate == today ? "اليوم" : selectedDateStr)} — د. {Model.Doctor.User.FullName}";
+}
+
+<div class="ap-stat-strip">
+    <div class="ap-stat-cell">
+        <div class="ap-stat-label">بانتظار الدخول (Checked-in)</div>
+        <div class="ap-stat-value" style="color: var(--ap-blue);">@Model.CheckedInCount</div>
+    </div>
+    <div class="ap-stat-cell">
+        <div class="ap-stat-label">تم الكشف</div>
+        <div class="ap-stat-value" style="color: var(--ap-success);">@Model.CompletedCount</div>
+    </div>
+    <div class="ap-stat-cell dark">
+        <div class="ap-stat-label">إجمالي مواعيد اليوم المختار</div>
+        <div class="ap-stat-value">@(Model.TodayAppointments.Count + Model.TodayCompletedAppointments.Count)</div>
+    </div>
+</div>
+
+<div class="ap-surface overflow-visible">
+    <div class="p-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3" style="border-color: var(--ap-hairline-light) !important;">
+        <h6 class="fw-semibold mb-0">جدول المواعيد (مرتبة بوقت الوصول والموعد)</h6>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-action="Index"
+               asp-route-doctorId="@Model.Doctor.Id"
+               asp-route-date="@prevDate.ToString("yyyy-MM-dd")"
+               asp-route-search="@ViewBag.Search"
+               class="btn btn-sm btn-ap-outline">
+                <i class="bi bi-chevron-right"></i> اليوم السابق
+            </a>
+
+            <div class="position-relative">
+                <button type="button" id="docCalendarToggle" class="btn btn-sm btn-ap-outline text-primary d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-calendar3"></i>
+                    <span dir="ltr" class="mc-num">@selectedDateStr</span>
+                </button>
+                <div id="docCalendarPopover" class="ap-surface p-3 position-absolute d-none" style="z-index:1060; width:304px; top:112%; left:0; box-shadow: 0 20px 50px rgba(0,0,0,0.14);">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <button type="button" id="calPrevMonth" class="btn btn-sm btn-ap-outline px-2 py-1"><i class="bi bi-chevron-right"></i></button>
+                        <strong id="calMonthTitle" class="small"></strong>
+                        <button type="button" id="calNextMonth" class="btn btn-sm btn-ap-outline px-2 py-1"><i class="bi bi-chevron-left"></i></button>
+                    </div>
+                    <div class="d-grid text-center small text-muted mb-1" style="grid-template-columns:repeat(7,1fr);font-size:0.72rem;">
+                        <span>ح</span><span>ن</span><span>ث</span><span>ر</span><span>خ</span><span>ج</span><span>س</span>
+                    </div>
+                    <div id="docCalendarGrid" class="d-grid gap-1" style="grid-template-columns:repeat(7,1fr);"></div>
+                    <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center small text-muted" style="border-color: var(--ap-hairline-light) !important;">
+                        <span><span class="badge bg-info-subtle text-primary border border-primary-subtle">•</span> يوم به مواعيد</span>
+                        <a asp-action="Index" asp-route-doctorId="@Model.Doctor.Id" asp-route-date="@today.ToString("yyyy-MM-dd")" class="fw-semibold">اليوم</a>
+                    </div>
+                </div>
+            </div>
+
+            <a asp-action="Index"
+               asp-route-doctorId="@Model.Doctor.Id"
+               asp-route-date="@nextDate.ToString("yyyy-MM-dd")"
+               asp-route-search="@ViewBag.Search"
+               class="btn btn-sm btn-ap-outline">
+                اليوم التالي <i class="bi bi-chevron-left"></i>
+            </a>
+
+            @if (selectedDate != today)
+            {
+                <a asp-action="Index"
+                   asp-route-doctorId="@Model.Doctor.Id"
+                   asp-route-date="@today.ToString("yyyy-MM-dd")"
+                   asp-route-search="@ViewBag.Search"
+                   class="btn btn-sm btn-ap-outline">
+                    اليوم
+                </a>
+            }
+
+            <form method="get" class="d-flex gap-2 align-items-center">
+                <input type="hidden" name="doctorId" value="@Model.Doctor.Id" />
+                <input type="hidden" name="date" value="@selectedDateStr" />
+                <input name="search" value="@ViewBag.Search" class="form-control form-control-sm" placeholder="ابحث بالاسم أو الموبايل..." />
+                <button type="submit" class="btn btn-sm btn-ap-outline">بحث</button>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.TodayAppointments.Count == 0 && Model.TodayCompletedAppointments.Count == 0)
+    {
+        <div class="text-center py-5 text-muted">لا توجد مواعيد مسجلة لهذا اليوم</div>
+    }
+    else if (Model.TodayAppointments.Count > 0)
+    {
+    <div class="table-responsive">
+        <table class="table mc-table">
+            <thead>
+                <tr>
+                    <th>الترتيب</th>
+                    <th>الموعد</th>
+                    <th>المريض</th>
+                    <th>الخدمة</th>
+                    <th>وقت الوصول</th>
+                    <th>الحالة</th>
+                    <th>إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int order = 1; }
+                @foreach (var a in Model.TodayAppointments)
+                {
+                    <tr>
+                        <td><span class="badge bg-dark rounded-pill mc-num">#@order</span></td>
+                        <td class="fw-semibold mc-num">@Html.FormatTime12(a.StartAt)</td>
+                        <td>
+                            <div class="fw-semibold">
+                                @a.Patient.FullName
+                                @if (a.Patient.IsPhoneVerified)
+                                {
+                                    <i class="bi bi-patch-check-fill text-success" title="رقم مؤكد"></i>
+                                }
+                            </div>
+                            <small class="mc-num" style="color: var(--ap-ink-secondary);" dir="ltr">@a.Patient.Phone</small>
+                        </td>
+                        <td>@a.Service.Name</td>
+                        <td class="mc-num">@Html.FormatTime12(a.CheckedInAt?.ToLocalTime())</td>
+                        <td><status-badge appointment-status="@a.Status"></status-badge></td>
+                        <td>
+                            @if (a.Status is AppointmentStatus.Confirmed or AppointmentStatus.CheckedIn or AppointmentStatus.InProgress)
+                            {
+                                <form asp-area="Doctor" asp-controller="Dashboard" asp-action="StartVisit" method="post" class="m-0 mc-start-visit-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="appointmentId" value="@a.Id" />
+                                    <input type="hidden" name="returnDate" value="@selectedDateStr" />
+                                    <button type="submit" class="btn btn-sm btn-ap-primary rounded-3">بدء الكشف</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                    order++;
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+</div>
+
+@if (Model.TodayCompletedAppointments.Count > 0)
+{
+    <div class="ap-surface overflow-hidden mt-4">
+        <div class="p-3 px-4 border-bottom" style="border-color: var(--ap-hairline-light) !important;">
+            <h6 class="fw-semibold mb-0">@(selectedDate == today ? "الكشوفات المكتملة النهارده" : "الكشوفات المكتملة") (<span class="mc-num">@Model.TodayCompletedAppointments.Count</span>)</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table mc-table">
+                <thead>
+                    <tr>
+                        <th>الموعد</th>
+                        <th>المريض</th>
+                        <th>الحالة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.TodayCompletedAppointments)
+                    {
+                        <tr>
+                            <td class="fw-semibold mc-num">@Html.FormatTime12(a.StartAt)</td>
+                            <td class="fw-semibold">@a.Patient.FullName</td>
+                            <td><span class="badge rounded-pill fw-semibold bg-success-subtle text-success-emphasis border border-success-subtle">مكتملة</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        let isStartingVisit = false;
+        document.querySelectorAll(".mc-start-visit-form").forEach(form => {
+            form.addEventListener("submit", () => { isStartingVisit = true; });
+        });
+
+        const connection = new signalR.HubConnectionBuilder().withUrl("/hubs/reception").withAutomaticReconnect().build();
+        connection.on("QueueUpdated", (docId) => {
+            if (!isStartingVisit && docId === @Model.Doctor.Id) location.reload();
+        });
+        connection.start().then(() => connection.invoke("JoinDoctorGroup", @Model.Doctor.Id)).catch(() => {});
+
+        const doctorId = @Model.Doctor.Id;
+        const selectedDateStr = "@selectedDateStr";
+        const todayStr = "@today.ToString("yyyy-MM-dd")";
+        const searchTerm = "@(ViewBag.Search ?? "")";
+        const initialCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AppointmentCountsByDate));
+
+        const calToggle = document.getElementById("docCalendarToggle");
+        const calPopover = document.getElementById("docCalendarPopover");
+        const calGrid = document.getElementById("docCalendarGrid");
+        const calTitle = document.getElementById("calMonthTitle");
+        const calPrevBtn = document.getElementById("calPrevMonth");
+        const calNextBtn = document.getElementById("calNextMonth");
+
+        const monthNamesAr = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+        let viewYear = @selectedDate.Year;
+        let viewMonth = @selectedDate.Month;
+        const monthCache = { [`${viewYear}-${viewMonth}`]: initialCounts };
+
+        async function renderCalendar(year, month) {
+            const cacheKey = `${year}-${month}`;
+            if (!monthCache[cacheKey]) {
+                const res = await fetch(`/Doctor/Dashboard/GetAppointmentDates?doctorId=${doctorId}&year=${year}&month=${month}`);
+                monthCache[cacheKey] = res.ok ? await res.json() : {};
+            }
+            const counts = monthCache[cacheKey];
+            calTitle.textContent = `${monthNamesAr[month - 1]} ${year}`;
+            calGrid.innerHTML = "";
+
+            const firstDay = new Date(year, month - 1, 1).getDay();
+            const daysInMonth = new Date(year, month, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) {
+                calGrid.appendChild(document.createElement("div"));
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateKey = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                const apptCount = counts[dateKey] || 0;
+                const isSelected = dateKey === selectedDateStr;
+                const isToday = dateKey === todayStr;
+
+                const btn = document.createElement("button");
+                btn.type = "button";
+                let cls = "btn btn-sm p-1 text-center position-relative rounded-3 ";
+                if (isSelected) cls += "btn-mc-primary fw-bold";
+                else if (apptCount > 0) cls += "bg-info-subtle text-primary fw-bold border border-primary-subtle";
+                else cls += "btn-light border-0";
+                if (isToday && !isSelected) cls += " border border-2 border-primary";
+
+                btn.className = cls;
+                btn.title = apptCount > 0 ? `${apptCount} مواعيد` : "لا توجد مواعيد";
+                btn.innerHTML = `<div style="font-size:0.78rem;line-height:1.1;">${d}</div>` +
+                    (apptCount > 0 ? `<div style="font-size:0.62rem;line-height:1;">• ${apptCount}</div>` : "");
+                btn.onclick = () => {
+                    const url = `/Doctor/Dashboard?doctorId=${doctorId}&date=${dateKey}` +
+                        (searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : "");
+                    window.location.href = url;
+                };
+                calGrid.appendChild(btn);
+            }
+        }
+
+        if (calToggle && calPopover) {
+            calToggle.addEventListener("click", (e) => {
+                e.stopPropagation();
+                calPopover.classList.toggle("d-none");
+                if (!calPopover.classList.contains("d-none")) renderCalendar(viewYear, viewMonth);
+            });
+            calPrevBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                viewMonth--;
+                if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+                renderCalendar(viewYear, viewMonth);
+            });
+            calNextBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                viewMonth++;
+                if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+                renderCalendar(viewYear, viewMonth);
+            });
+            document.addEventListener("click", (e) => {
+                if (!calPopover.contains(e.target) && !calToggle.contains(e.target)) {
+                    calPopover.classList.add("d-none");
+                }
+            });
+        }
+    </script>
+}

@@ -1,0 +1,623 @@
+@model VisitWorkspaceVm
+@{
+    ViewData["Title"] = $"زيارة المريض: {Model.Appointment.Patient.FullName}";
+    var patient = Model.Appointment.Patient;
+    var isVisitOpen = Model.Appointment.Status == AppointmentStatus.InProgress;
+    ViewData["HideNavigation"] = isVisitOpen;
+
+    var age = patient.Age;
+    var genderLabel = patient.Gender switch
+    {
+        "Male" or "ذكر" => "ذكر",
+        "Female" or "أنثى" => "أنثى",
+        _ => patient.Gender
+    };
+    var chronicText = string.IsNullOrWhiteSpace(patient.ChronicConditions)
+        ? "لا يوجد أمراض مزمنة"
+        : patient.ChronicConditions;
+
+    var hasBloodPressure = Model.Appointment.BloodPressureSystolic.HasValue || Model.Appointment.BloodPressureDiastolic.HasValue;
+    var hasBloodSugar = Model.Appointment.BloodSugar.HasValue;
+    var hasTemp = Model.Appointment.TemperatureC.HasValue;
+    var hasAnyVital = hasBloodPressure || hasBloodSugar || hasTemp;
+}
+
+<div class="mc-card p-3 px-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="mc-pill"><i class="bi bi-person-fill text-primary"></i> <strong>@patient.FullName</strong></span>
+        <span class="mc-pill mc-num" dir="ltr">@patient.Phone</span>
+        <span class="mc-pill mc-num"><i class="bi bi-clock text-primary"></i> @Html.FormatTime12(Model.Appointment.StartAt)</span>
+        <span class="mc-pill"><i class="bi bi-clipboard2-pulse text-primary"></i> @Model.Appointment.Service.Name</span>
+        <status-badge appointment-status="@Model.Appointment.Status"></status-badge>
+    </div>
+    <div class="d-flex gap-2">
+        @if (isVisitOpen)
+        {
+            <form asp-action="FinishVisit" method="post" id="finishVisitForm" class="m-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="appointmentId" value="@Model.Appointment.Id" />
+                <button type="submit" class="btn btn-success rounded-3 fw-semibold px-4">
+                    <i class="bi bi-check2-circle ms-1"></i> إنهاء الزيارة
+                </button>
+            </form>
+            <form asp-action="CancelVisit" method="post" id="cancelVisitForm" class="m-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="appointmentId" value="@Model.Appointment.Id" />
+                <button type="button" id="cancelVisitBtn" class="btn btn-outline-danger rounded-3 fw-semibold px-4">
+                    <i class="bi bi-x-circle ms-1"></i> إلغاء الزيارة
+                </button>
+            </form>
+        }
+        else
+        {
+            <a asp-area="Doctor" asp-controller="Dashboard" asp-action="Index" asp-route-doctorId="@Model.Appointment.DoctorId" asp-route-date="@Model.Appointment.StartAt.ToString("yyyy-MM-dd")" class="btn btn-mc-outline">رجوع للقائمة</a>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="mc-card p-4 mb-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-person-vcard ms-1 text-primary"></i>ملخص المريض والعلامات الحيوية</h6>
+
+            <div class="d-flex flex-column gap-2 small mb-3">
+                <div class="d-flex justify-content-between border-bottom pb-2" style="border-color: var(--mc-hairline) !important;">
+                    <span style="color: var(--mc-ink-secondary);">السن</span>
+                    <span class="fw-semibold mc-num">@(age.HasValue ? $"{age.Value} سنة" : "-")</span>
+                </div>
+                <div class="d-flex justify-content-between border-bottom pb-2" style="border-color: var(--mc-hairline) !important;">
+                    <span style="color: var(--mc-ink-secondary);">النوع</span>
+                    <span class="fw-semibold">@(string.IsNullOrWhiteSpace(genderLabel) ? "-" : genderLabel)</span>
+                </div>
+                <div class="pt-1">
+                    <div class="mb-1" style="color: var(--mc-ink-secondary);">الأمراض المزمنة</div>
+                    <div class="p-2 px-3 rounded-3 @(string.IsNullOrWhiteSpace(patient.ChronicConditions) ? "mc-inset-box text-muted" : "bg-warning-subtle text-warning-emphasis fw-semibold")">
+                        @chronicText
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(patient.Allergies))
+                {
+                    <div class="pt-1">
+                        <div class="mb-1" style="color: var(--mc-ink-secondary);">الحساسية</div>
+                        <div class="p-2 px-3 rounded-3 bg-danger-subtle text-danger-emphasis fw-semibold">@patient.Allergies</div>
+                    </div>
+                }
+            </div>
+
+            @if (hasAnyVital)
+            {
+                <div class="border-top pt-3" style="border-color: var(--mc-hairline) !important;">
+                    <div class="fw-bold small text-primary mb-2"><i class="bi bi-heart-pulse ms-1"></i>العلامات الحيوية للزيارة</div>
+                    <div class="row g-2 small">
+                        @if (hasBloodPressure)
+                        {
+                            <div class="col-12">
+                                <div class="mc-inset-box p-2 px-3 d-flex justify-content-between">
+                                    <span style="color: var(--mc-ink-secondary);">ضغط الدم</span>
+                                    <strong dir="ltr" class="mc-num">@(Model.Appointment.BloodPressureSystolic?.ToString() ?? "-") / @(Model.Appointment.BloodPressureDiastolic?.ToString() ?? "-") mmHg</strong>
+                                </div>
+                            </div>
+                        }
+                        @if (hasBloodSugar)
+                        {
+                            <div class="col-6">
+                                <div class="mc-inset-box p-2 px-3">
+                                    <div style="color: var(--mc-ink-secondary);">السكر</div>
+                                    <strong dir="ltr" class="mc-num">@Model.Appointment.BloodSugar!.Value.ToString("0.#") mg/dL</strong>
+                                </div>
+                            </div>
+                        }
+                        @if (hasTemp)
+                        {
+                            <div class="col-6">
+                                <div class="mc-inset-box p-2 px-3">
+                                    <div style="color: var(--mc-ink-secondary);">الحرارة</div>
+                                    <strong dir="ltr" class="mc-num">@Model.Appointment.TemperatureC!.Value.ToString("0.#") °C</strong>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="mc-card p-4 mb-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-paperclip ms-1 text-primary"></i>مرفقات الزيارة</h6>
+            <form asp-action="UploadAttachment" method="post" enctype="multipart/form-data" id="uploadAttachmentForm" class="mb-3">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="appointmentId" value="@Model.Appointment.Id" />
+                <div class="row g-2">
+                    <div class="col-5">
+                        <select name="kind" class="form-select form-select-sm">
+                            <option value="@AttachmentKind.Lab">تحليل</option>
+                            <option value="@AttachmentKind.Xray">أشعة</option>
+                            <option value="@AttachmentKind.Report">تقرير</option>
+                        </select>
+                    </div>
+                    <div class="col-7">
+                        <input type="file" name="file" class="form-control form-control-sm" required />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-sm btn-mc-outline w-100 mt-2">رفع المرفق</button>
+            </form>
+            @if (Model.Visit?.Attachments.Count > 0)
+            {
+                <ul class="list-unstyled small mb-0 d-flex flex-column gap-1">
+                    @foreach (var att in Model.Visit.Attachments)
+                    {
+                        <li><a href="@att.BlobUrl" target="_blank"><i class="bi bi-file-earmark ms-1"></i>@att.FileName (@att.Kind)</a></li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="mc-card p-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-clock-history ms-1 text-primary"></i>التاريخ المرضي</h6>
+            @if (Model.Timeline.Count == 0)
+            {
+                <div class="text-muted small">لا توجد زيارات سابقة.</div>
+            }
+            else
+            {
+                <div class="accordion accordion-flush" id="timelineAcc">
+                    @foreach (var t in Model.Timeline)
+                    {
+                        <div class="accordion-item border rounded-3 mb-2 overflow-hidden" style="border-color: var(--mc-hairline) !important;">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed py-2 px-3 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#tl-@t.VisitId">
+                                    @Html.FormatDateTime12(t.VisitDate.ToLocalTime()) — @(t.Diagnosis ?? "زيارة")
+                                </button>
+                            </h2>
+                            <div id="tl-@t.VisitId" class="accordion-collapse collapse" data-bs-parent="#timelineAcc">
+                                <div class="accordion-body small">
+                                    <div><strong>الطبيب:</strong> د. @t.DoctorName</div>
+                                    <div><strong>التشخيص:</strong> @(t.Diagnosis ?? "-")</div>
+                                    <div><strong>الملاحظات:</strong> @(t.Notes ?? "-")</div>
+                                    @if (t.Prescriptions.Count > 0)
+                                    {
+                                        <div class="mt-2">
+                                            @foreach (var rx in t.Prescriptions)
+                                            {
+                                                <a asp-action="PrescriptionPdf" asp-route-id="@rx.PrescriptionId" target="_blank" class="badge bg-primary text-white ms-1">PDF #@rx.PrescriptionId</a>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <!-- Unified Visit (Diagnosis optional + Notes + Audio Voice Note file) -->
+        <div class="mc-card p-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-journal-medical ms-2 text-primary"></i>تفاصيل الزيارة</h5>
+            <form asp-action="SaveVisit" method="post" enctype="multipart/form-data" id="saveVisitForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="appointmentId" value="@Model.Appointment.Id" />
+                <div class="mb-3">
+                    <label class="form-label">التشخيص (اختياري)</label>
+                    <input name="diagnosis" id="visitDiagnosisInput" value="@(Model.Visit?.Diagnosis)" class="form-control" placeholder="اتركه فارغاً أو اكتب التشخيص بحرية..." />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">ملاحظات الطبيب</label>
+                    <textarea name="notes" id="visitNotesInput" rows="3" class="form-control" placeholder="ملاحظات الكشف والخطة العلاجية...">@(Model.Visit?.Notes)</textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">ملاحظة صوتية للطبيب (ملف صوتي - اختياري)</label>
+                    <input name="voiceNoteFile" type="file" accept="audio/*" class="form-control" />
+                    @if (!string.IsNullOrWhiteSpace(Model.Visit?.VoiceNotePath))
+                    {
+                        <div class="mt-2">
+                            <audio controls src="@Model.Visit.VoiceNotePath" class="w-100"></audio>
+                        </div>
+                    }
+                </div>
+                <button type="submit" class="btn btn-mc-primary px-4">حفظ بيانات الزيارة</button>
+            </form>
+        </div>
+
+        <!-- Simple Prescription Builder -->
+        <div class="mc-card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-capsule-pill ms-2 text-primary"></i>الروشتة الطبية</h5>
+                <button type="button" class="btn btn-sm btn-mc-outline" data-bs-toggle="modal" data-bs-target="#customDrugModal">
+                    <i class="bi bi-plus-circle ms-1"></i> إضافة دواء مخصص
+                </button>
+            </div>
+
+            <div class="mc-inset-box p-3 p-md-4 mb-4">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-5 position-relative">
+                        <label class="form-label small">1. ابحث عن اسم الدواء</label>
+                        <input type="text" id="brandSearchInput" class="form-control" placeholder="مثال: Panadol أو بنادول" autocomplete="off" />
+                        <div id="brandResultsDropdown" class="list-group position-absolute w-100 shadow-lg d-none" style="z-index:1050; max-height:240px; overflow-y:auto;"></div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">2. الشكل الدوائي</label>
+                        <select id="dosageFormSelect" class="form-select" disabled>
+                            <option value="">اختر الدواء أولاً</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">3. التركيز</label>
+                        <select id="drugConcentrationSelect" class="form-select" disabled>
+                            <option value="">اختر الشكل الدوائي</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label small">الجرعة</label>
+                        <input type="text" id="rxDose" class="form-control form-control-sm" placeholder="قرص واحد" />
+                        <div class="d-flex flex-wrap gap-1 mt-1">
+                            <button type="button" class="mc-chip-btn py-0 px-2" onclick="setVal('rxDose','قرص واحد')">قرص</button>
+                            <button type="button" class="mc-chip-btn py-0 px-2" onclick="setVal('rxDose','5 مل')">5 مل</button>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">التكرار</label>
+                        <input type="text" id="rxFreq" class="form-control form-control-sm" placeholder="3 مرات يومياً" />
+                        <div class="d-flex flex-wrap gap-1 mt-1">
+                            <button type="button" class="mc-chip-btn py-0 px-2" onclick="setVal('rxFreq','مرة يومياً')">مرة</button>
+                            <button type="button" class="mc-chip-btn py-0 px-2" onclick="setVal('rxFreq','مرتين يومياً')">مرتين</button>
+                            <button type="button" class="mc-chip-btn py-0 px-2" onclick="setVal('rxFreq','3 مرات يومياً')">3 مرات</button>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small">المدة (أيام)</label>
+                        <input type="number" id="rxDuration" class="form-control form-control-sm mc-num" value="5" min="1" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">التعليمات</label>
+                        <input type="text" id="rxInstr" class="form-control form-control-sm" placeholder="بعد الأكل" />
+                        <div class="d-flex flex-wrap gap-1 mt-1">
+                            <button type="button" class="mc-chip-btn py-0 px-2" onclick="setVal('rxInstr','بعد الأكل')">بعد الأكل</button>
+                            <button type="button" class="mc-chip-btn py-0 px-2" onclick="setVal('rxInstr','قبل الأكل')">قبل الأكل</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" id="addDrugToRxBtn" class="btn btn-mc-primary btn-sm px-4">
+                    <i class="bi bi-plus-lg ms-1"></i> إضافة للروشتة
+                </button>
+            </div>
+
+            <form asp-action="SavePrescription" method="post" id="rxForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="AppointmentId" value="@Model.Appointment.Id" />
+                <input type="hidden" name="VisitId" value="@(Model.Visit?.Id ?? 0)" />
+
+                <div class="table-responsive mb-3">
+                    <table class="table mc-table" id="rxItemsTable">
+                        <thead><tr><th>الدواء</th><th>الجرعة</th><th>التكرار</th><th>المدة</th><th>التعليمات</th><th></th></tr></thead>
+                        <tbody id="rxItemsBody">
+                            <tr id="rxEmptyRow"><td colspan="6" class="text-center text-muted small py-3">لم يتم إضافة أدوية بعد</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mb-3">
+                    <input name="Notes" id="rxNotesInput" class="form-control form-control-sm" placeholder="ملاحظات الروشتة للمريض..." />
+                </div>
+
+                <button type="submit" class="btn btn-mc-primary px-4">
+                    <i class="bi bi-file-earmark-check ms-1"></i> حفظ الروشتة
+                </button>
+            </form>
+        </div>
+
+        @if (Model.Prescriptions.Count > 0)
+        {
+            <div class="mc-card p-4">
+                <h5 class="fw-bold mb-3">الروشتات الصادرة</h5>
+                @foreach (var rx in Model.Prescriptions)
+                {
+                    <div class="mc-inset-box p-3 mb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <strong class="mc-num">روشتة #@rx.Id</strong> — <span class="text-muted small mc-num">@rx.Items.Count أدوية (@Html.FormatDateTime12(rx.IssuedAt.ToLocalTime()))</span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a asp-action="Print" asp-route-id="@rx.Id" class="btn btn-sm btn-mc-outline">
+                                <i class="bi bi-printer ms-1"></i> طباعة
+                            </a>
+                            <a asp-action="PrescriptionPdf" asp-route-id="@rx.Id" class="btn btn-sm btn-mc-primary">
+                                <i class="bi bi-download ms-1"></i> تحميل PDF
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Quick-Add Custom Drug Modal -->
+<div class="modal fade" id="customDrugModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">إضافة دواء مخصص سريع</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">الاسم التجاري (إنجليزي)</label>
+                    <input id="cdNameEn" class="form-control" dir="ltr" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">الاسم بالعربية (اختياري)</label>
+                    <input id="cdNameAr" class="form-control" />
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label">الشكل الدوائي</label>
+                        <select id="cdFormId" class="form-select">
+                            @foreach (var df in Model.DosageForms)
+                            {
+                                <option value="@df.Id">@df.NameAr (@df.NameEn)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">التركيز</label>
+                        <input id="cdConc" class="form-control" dir="ltr" placeholder="500 mg" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-mc-outline" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" id="saveCustomDrugBtn" class="btn btn-mc-primary">إضافة وتحديد</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function setVal(id, val) { document.getElementById(id).value = val; }
+
+        const doctorId = @Model.Appointment.DoctorId;
+        const brandInput = document.getElementById("brandSearchInput");
+        const brandDropdown = document.getElementById("brandResultsDropdown");
+        const formSelect = document.getElementById("dosageFormSelect");
+        const drugSelect = document.getElementById("drugConcentrationSelect");
+
+        let searchTimer = null;
+        let selectedDrugObj = null;
+        const rxItems = [];
+
+        brandInput.addEventListener("input", () => {
+            clearTimeout(searchTimer);
+            const term = brandInput.value.trim();
+            if (term.length < 2) { brandDropdown.classList.add("d-none"); return; }
+            searchTimer = setTimeout(async () => {
+                const res = await fetch(`/Doctor/Visit/SearchBrands?term=${encodeURIComponent(term)}`);
+                const brands = await res.json();
+                brandDropdown.innerHTML = "";
+                if (!brands.length) { brandDropdown.classList.add("d-none"); return; }
+                brands.forEach(b => {
+                    const item = document.createElement("button");
+                    item.type = "button";
+                    item.className = "list-group-item list-group-item-action text-end";
+                    item.innerHTML = `<div class="fw-bold">${b.nameEn} ${b.nameAr ? ' - ' + b.nameAr : ''}</div><small class="text-muted">${b.activeIngredient || ''}</small>`;
+                    item.onclick = () => selectBrand(b);
+                    brandDropdown.appendChild(item);
+                });
+                brandDropdown.classList.remove("d-none");
+            }, 250);
+        });
+
+        async function selectBrand(brand) {
+            brandInput.value = brand.nameAr ? `${brand.nameEn} - ${brand.nameAr}` : brand.nameEn;
+            brandDropdown.classList.add("d-none");
+            selectedDrugObj = null;
+
+            formSelect.disabled = true;
+            drugSelect.disabled = true;
+            const res = await fetch(`/Doctor/Visit/GetDosageForms?brandId=${brand.id}`);
+            const forms = await res.json();
+            formSelect.innerHTML = `<option value="">اختر الشكل الدوائي</option>`;
+            forms.forEach(f => {
+                const opt = document.createElement("option");
+                opt.value = f.id;
+                opt.textContent = `${f.nameAr} (${f.nameEn})`;
+                formSelect.appendChild(opt);
+            });
+            formSelect.dataset.brandId = brand.id;
+            formSelect.disabled = false;
+            if (forms.length === 1) {
+                formSelect.value = forms[0].id;
+                await loadDrugsForForm(brand.id, forms[0].id);
+            }
+        }
+
+        formSelect.addEventListener("change", async () => {
+            const brandId = formSelect.dataset.brandId;
+            const formId = formSelect.value;
+            if (brandId && formId) await loadDrugsForForm(brandId, formId);
+        });
+
+        async function loadDrugsForForm(brandId, formId) {
+            drugSelect.disabled = true;
+            const res = await fetch(`/Doctor/Visit/GetDrugs?brandId=${brandId}&dosageFormId=${formId}&doctorId=${doctorId}`);
+            const drugs = await res.json();
+            drugSelect.innerHTML = `<option value="">اختر التركيز</option>`;
+            drugs.forEach(d => {
+                const opt = document.createElement("option");
+                opt.value = d.id;
+                opt.textContent = `${d.concentration || d.fullNameEn}${d.price ? ' (' + d.price + ' ج.م)' : ''}`;
+                opt.dataset.drug = JSON.stringify(d);
+                drugSelect.appendChild(opt);
+            });
+            drugSelect.disabled = false;
+            if (drugs.length === 1) {
+                drugSelect.value = drugs[0].id;
+                selectedDrugObj = drugs[0];
+            }
+        }
+
+        drugSelect.addEventListener("change", () => {
+            const opt = drugSelect.selectedOptions[0];
+            selectedDrugObj = opt && opt.dataset.drug ? JSON.parse(opt.dataset.drug) : null;
+        });
+
+        document.getElementById("saveCustomDrugBtn").addEventListener("click", async () => {
+            const payload = {
+                doctorId,
+                brandNameEn: document.getElementById("cdNameEn").value,
+                brandNameAr: document.getElementById("cdNameAr").value,
+                dosageFormId: parseInt(document.getElementById("cdFormId").value),
+                concentration: document.getElementById("cdConc").value
+            };
+            const res = await fetch("/Doctor/Visit/QuickAddCustomDrug", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) { toastr.error("تعذر إضافة الدواء المخصص"); return; }
+            const drug = await res.json();
+            selectedDrugObj = drug;
+            brandInput.value = drug.fullNameAr || drug.fullNameEn;
+            drugSelect.innerHTML = `<option value="${drug.id}" selected>${drug.fullNameEn}</option>`;
+            drugSelect.disabled = false;
+            bootstrap.Modal.getInstance(document.getElementById("customDrugModal")).hide();
+            toastr.success("تمت إضافة الدواء المخصص وتحديده");
+        });
+
+        document.getElementById("addDrugToRxBtn").addEventListener("click", () => {
+            if (!selectedDrugObj) { toastr.warning("يرجى اختيار الدواء أولاً"); return; }
+            const dose = document.getElementById("rxDose").value.trim() || "قرص واحد";
+            const freq = document.getElementById("rxFreq").value.trim() || "مرتين يومياً";
+            const dur = parseInt(document.getElementById("rxDuration").value) || 5;
+            const instr = document.getElementById("rxInstr").value.trim() || "بعد الأكل";
+            rxItems.push({ drugId: selectedDrugObj.id, label: selectedDrugObj.fullNameAr || selectedDrugObj.fullNameEn, dose, freq, dur, instr });
+            renderRxItems();
+        });
+
+        function renderRxItems() {
+            const tbody = document.getElementById("rxItemsBody");
+            tbody.innerHTML = "";
+            if (!rxItems.length) {
+                tbody.innerHTML = `<tr id="rxEmptyRow"><td colspan="6" class="text-center text-muted small py-3">لم يتم إضافة أدوية بعد</td></tr>`;
+                return;
+            }
+            rxItems.forEach((item, idx) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td class="fw-bold">${item.label}
+                        <input type="hidden" name="Items[${idx}].DrugId" value="${item.drugId}" />
+                        <input type="hidden" name="Items[${idx}].Dose" value="${item.dose}" />
+                        <input type="hidden" name="Items[${idx}].Frequency" value="${item.freq}" />
+                        <input type="hidden" name="Items[${idx}].DurationDays" value="${item.dur}" />
+                        <input type="hidden" name="Items[${idx}].Instructions" value="${item.instr}" />
+                    </td>
+                    <td>${item.dose}</td><td>${item.freq}</td><td>${item.dur} يوم</td><td>${item.instr}</td>
+                    <td><button type="button" class="btn btn-sm btn-outline-danger rounded-3" onclick="removeRxItem(${idx})">حذف</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.removeRxItem = function (idx) { rxItems.splice(idx, 1); renderRxItems(); };
+
+        const isVisitOpen = @(isVisitOpen ? "true" : "false");
+        if (isVisitOpen) {
+            let allowNavigation = false;
+            ["saveVisitForm", "uploadAttachmentForm"].forEach(id => {
+                const form = document.getElementById(id);
+                if (form) form.addEventListener("submit", () => { allowNavigation = true; });
+            });
+
+            const rxForm = document.getElementById("rxForm");
+            if (rxForm) {
+                rxForm.addEventListener("submit", () => {
+                    allowNavigation = true;
+                    rxForm.querySelectorAll(".mc-rx-dynamic").forEach(el => el.remove());
+                    const appendRxHidden = (name, value) => {
+                        const input = document.createElement("input");
+                        input.type = "hidden";
+                        input.name = name;
+                        input.value = value ?? "";
+                        input.className = "mc-rx-dynamic";
+                        rxForm.appendChild(input);
+                    };
+                    const diagEl = document.getElementById("visitDiagnosisInput");
+                    const notesEl = document.getElementById("visitNotesInput");
+                    appendRxHidden("Diagnosis", diagEl ? diagEl.value : "");
+                    appendRxHidden("VisitNotes", notesEl ? notesEl.value : "");
+                });
+            }
+
+            const finishForm = document.getElementById("finishVisitForm");
+            if (finishForm) {
+                finishForm.addEventListener("submit", () => {
+                    allowNavigation = true;
+                    finishForm.querySelectorAll(".mc-finish-dynamic").forEach(el => el.remove());
+
+                    const appendHidden = (name, value) => {
+                        const input = document.createElement("input");
+                        input.type = "hidden";
+                        input.name = name;
+                        input.value = value ?? "";
+                        input.className = "mc-finish-dynamic";
+                        finishForm.appendChild(input);
+                    };
+
+                    const diagEl = document.getElementById("visitDiagnosisInput");
+                    const notesEl = document.getElementById("visitNotesInput");
+                    const rxNotesEl = document.getElementById("rxNotesInput");
+                    appendHidden("Diagnosis", diagEl ? diagEl.value : "");
+                    appendHidden("Notes", notesEl ? notesEl.value : "");
+                    appendHidden("PrescriptionNotes", rxNotesEl ? rxNotesEl.value : "");
+
+                    rxItems.forEach((item, idx) => {
+                        appendHidden(`Items[${idx}].DrugId`, item.drugId);
+                        appendHidden(`Items[${idx}].Dose`, item.dose);
+                        appendHidden(`Items[${idx}].Frequency`, item.freq);
+                        appendHidden(`Items[${idx}].DurationDays`, item.dur);
+                        appendHidden(`Items[${idx}].Instructions`, item.instr);
+                    });
+                });
+            }
+
+            const cancelBtn = document.getElementById("cancelVisitBtn");
+            const cancelForm = document.getElementById("cancelVisitForm");
+            if (cancelBtn && cancelForm) {
+                cancelBtn.addEventListener("click", () => {
+                    if (window.Swal) {
+                        Swal.fire({
+                            title: "إلغاء الزيارة الحالية؟",
+                            text: "سيتم إلغاء الزيارة والعودة إلى قائمة اليوم.",
+                            icon: "warning",
+                            showCancelButton: true,
+                            confirmButtonColor: "#C9342D",
+                            cancelButtonColor: "#6E6E73",
+                            confirmButtonText: "نعم، إلغاء الزيارة",
+                            cancelButtonText: "الاستمرار في الكشف"
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                allowNavigation = true;
+                                cancelForm.submit();
+                            }
+                        });
+                    } else if (confirm("هل أنت متأكد من إلغاء الزيارة؟")) {
+                        allowNavigation = true;
+                        cancelForm.submit();
+                    }
+                });
+            }
+
+            window.addEventListener("beforeunload", (e) => {
+                if (!allowNavigation) {
+                    e.preventDefault();
+                    e.returnValue = "";
+                }
+            });
+        }
+    </script>
+}
