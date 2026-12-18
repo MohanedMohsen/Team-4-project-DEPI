@@ -1,0 +1,42 @@
+@model MediCare.Web.Models.LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "تسجيل الدخول";
+}
+
+<div class="text-center mb-4">
+    <h1 class="fw-bold fs-3 mb-2" style="color: var(--ap-ink); letter-spacing: -0.015em;">تسجيل الدخول إلى MediCare</h1>
+    <p class="small mb-0" style="color: var(--ap-ink-secondary);">بوابة الإدارة والأطباء وفريق الاستقبال</p>
+</div>
+
+<form asp-action="Login" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="ReturnUrl" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 py-2 small"></div>
+
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label">البريد الإلكتروني</label>
+        <input asp-for="Email" class="form-control" dir="ltr" placeholder="name@clinic.com" />
+        <span asp-validation-for="Email" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+            <label asp-for="Password" class="form-label mb-0">كلمة المرور</label>
+            <a asp-action="ForgotPassword" class="small">نسيت كلمة المرور؟</a>
+        </div>
+        <input asp-for="Password" type="password" class="form-control" dir="ltr" placeholder="••••••••" />
+        <span asp-validation-for="Password" class="text-danger small"></span>
+    </div>
+
+    <div class="form-check mb-4">
+        <input asp-for="RememberMe" class="form-check-input" />
+        <label asp-for="RememberMe" class="form-check-label small">تذكرني على هذا الجهاز</label>
+    </div>
+
+    <button type="submit" class="btn btn-ap-primary btn-ap-pill w-100 mb-4">متابعة</button>
+
+    <div class="text-center small pt-3 border-top" style="color: var(--ap-ink-secondary); border-color: var(--ap-hairline-light) !important;">
+        هل أنت مريض وتريد حجز موعد؟ <a asp-controller="PublicClinic" asp-action="Book" class="fw-medium">احجز من هنا بدون حساب</a>
+    </div>
+</form>

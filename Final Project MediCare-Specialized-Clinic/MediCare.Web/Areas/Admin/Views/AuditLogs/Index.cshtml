@@ -1,0 +1,43 @@
+@model List<AuditLog>
+@{
+    ViewData["Title"] = "سجل التدقيق (Audit Log)";
+}
+
+<div class="mc-card overflow-hidden">
+    <div class="p-4 border-bottom" style="border-color: var(--mc-hairline) !important;">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input name="entity" value="@ViewBag.EntityFilter" class="form-control" placeholder="تصفية حسب الكيان (مثل: ClinicSettings)" />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-mc-primary w-100">بحث</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table mc-table">
+            <thead>
+                <tr>
+                    <th>الوقت</th>
+                    <th>المستخدم</th>
+                    <th>الإجراء</th>
+                    <th>الكيان</th>
+                    <th>المعرف</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model)
+                {
+                    <tr>
+                        <td class="mc-num small" style="color: var(--mc-ink-secondary);">@Html.FormatDateTime12(log.At.ToLocalTime())</td>
+                        <td class="fw-semibold">@(log.User?.FullName ?? "-")</td>
+                        <td><span class="badge bg-light text-dark border rounded-pill">@log.Action</span></td>
+                        <td dir="ltr" class="small">@log.Entity</td>
+                        <td dir="ltr" class="small mc-num" style="color: var(--mc-ink-secondary);">@log.EntityId</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

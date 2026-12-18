@@ -1,0 +1,115 @@
+@model Patient
+@{
+    ViewData["Title"] = $"ملف المريض - {Model.FullName}";
+}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="mc-card p-4">
+            <h5 class="fw-bold mb-3">بيانات المريض</h5>
+            <div class="d-flex flex-column gap-2 small">
+                <div class="d-flex justify-content-between border-bottom pb-2" style="border-color: var(--mc-hairline) !important;">
+                    <span style="color: var(--mc-ink-secondary);">الاسم</span>
+                    <span class="fw-semibold">@Model.FullName</span>
+                </div>
+                <div class="d-flex justify-content-between border-bottom pb-2" style="border-color: var(--mc-hairline) !important;">
+                    <span style="color: var(--mc-ink-secondary);">الموبايل</span>
+                    <span class="fw-semibold mc-num" dir="ltr">
+                        @Model.Phone
+                        @if (Model.IsPhoneVerified)
+                        {
+                            <i class="bi bi-patch-check-fill text-success" title="رقم مؤكد"></i>
+                        }
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between border-bottom pb-2" style="border-color: var(--mc-hairline) !important;">
+                    <span style="color: var(--mc-ink-secondary);">السن</span>
+                    <span class="fw-semibold mc-num">@(Model.Age.HasValue ? $"{Model.Age.Value} سنة" : "-")</span>
+                </div>
+                <div class="d-flex justify-content-between border-bottom pb-2" style="border-color: var(--mc-hairline) !important;">
+                    <span style="color: var(--mc-ink-secondary);">النوع</span>
+                    <span class="fw-semibold">@(Model.Gender switch { "Male" or "ذكر" => "ذكر", "Female" or "أنثى" => "أنثى", _ => Model.Gender ?? "-" })</span>
+                </div>
+                <div class="pt-1">
+                    <div class="mb-1" style="color: var(--mc-ink-secondary);">الأمراض المزمنة</div>
+                    <div class="mc-inset-box p-2 px-3">@(string.IsNullOrWhiteSpace(Model.ChronicConditions) ? "لا يوجد أمراض مزمنة" : Model.ChronicConditions)</div>
+                </div>
+            </div>
+            <div class="mt-3">
+                <a asp-action="Patients" class="btn btn-mc-outline w-100">رجوع لقائمة المرضى</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="mc-card overflow-hidden mb-4">
+            <div class="p-4 border-bottom" style="border-color: var(--mc-hairline) !important;">
+                <h5 class="fw-bold mb-0"><i class="bi bi-file-earmark-medical ms-2 text-primary"></i>الروشتات الطبية</h5>
+            </div>
+            @if (Model.Prescriptions.Count == 0)
+            {
+                <div class="p-4 text-muted small">لا توجد روشتات مسجلة لهذا المريض.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table mc-table">
+                        <thead>
+                            <tr>
+                                <th>رقم الروشتة</th>
+                                <th>تاريخ الإصدار</th>
+                                <th>الطبيب</th>
+                                <th>التشخيص / الأدوية</th>
+                                <th>تحميل</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var rx in Model.Prescriptions.OrderByDescending(x => x.IssuedAt))
+                            {
+                                <tr>
+                                    <td class="fw-bold mc-num">#@rx.Id</td>
+                                    <td class="mc-num">@Html.FormatDateTime12(rx.IssuedAt.ToLocalTime())</td>
+                                    <td>د. @rx.Doctor.User.FullName</td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(rx.Visit?.Diagnosis))
+                                        {
+                                            <div class="fw-semibold small">@rx.Visit.Diagnosis</div>
+                                        }
+                                        <small class="text-muted mc-num">@rx.Items.Count أدوية</small>
+                                    </td>
+                                    <td>
+                                        <a asp-controller="Visit" asp-action="PrescriptionPdf" asp-route-id="@rx.Id" class="btn btn-sm btn-mc-primary rounded-3">
+                                            <i class="bi bi-download ms-1"></i> تحميل PDF
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="mc-card overflow-hidden">
+            <div class="p-4 border-bottom" style="border-color: var(--mc-hairline) !important;">
+                <h5 class="fw-bold mb-0">المواعيد السابقة</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table mc-table">
+                    <thead><tr><th>التاريخ</th><th>الطبيب</th><th>الخدمة</th><th>الحالة</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in Model.Appointments.OrderByDescending(x => x.StartAt))
+                        {
+                            <tr>
+                                <td class="mc-num">@Html.FormatDateTime12(a.StartAt)</td>
+                                <td>د. @a.Doctor.User.FullName</td>
+                                <td>@a.Service.Name</td>
+                                <td><status-badge appointment-status="@a.Status"></status-badge></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

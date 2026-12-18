@@ -1,0 +1,12 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "غير مصرح";
+}
+<div class="text-center py-3">
+    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:56px;height:56px;background:rgba(178,106,0,0.1);color:var(--mc-warning);">
+        <i class="bi bi-shield-exclamation fs-3"></i>
+    </div>
+    <h4 class="fw-bold mb-2">ليس لديك صلاحية للوصول</h4>
+    <p class="small mb-4" style="color: var(--mc-ink-secondary);">هذه الصفحة مخصصة لدور وظيفي آخر داخل النظام.</p>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-mc-primary px-4">العودة للرئيسية</a>
+</div>

@@ -1,0 +1,115 @@
+@model List<WorkingHour>
+@{
+    ViewData["Title"] = "مواعيد عمل الأطباء";
+    var doctors = ViewBag.Doctors as List<Doctor> ?? new();
+    int selectedDoctorId = ViewBag.SelectedDoctorId ?? 0;
+    string[] dayNames = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="mc-card p-4">
+            <h5 class="fw-bold mb-1">إضافة فترة عمل</h5>
+            <p class="small mb-3" style="color: var(--mc-ink-secondary);">تحديد أيام وساعات العمل وفترة الاستراحة</p>
+            <form asp-action="AddWorkingHour" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label">الطبيب</label>
+                    <select name="DoctorId" class="form-select">
+                        @foreach (var d in doctors)
+                        {
+                            <option value="@d.Id" selected="@(d.Id == selectedDoctorId)">د. @d.User.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">اليوم</label>
+                    <select name="DayOfWeek" class="form-select">
+                        @for (int i = 0; i < 7; i++)
+                        {
+                            <option value="@i">@dayNames[i]</option>
+                        }
+                    </select>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small">من الساعة</label>
+                        <input name="StartTime" type="time" value="10:00" class="form-control mc-num" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">إلى الساعة</label>
+                        <input name="EndTime" type="time" value="18:00" class="form-control mc-num" required />
+                    </div>
+                </div>
+                <div class="row g-2 mb-4">
+                    <div class="col-6">
+                        <label class="form-label small">بداية الاستراحة</label>
+                        <input name="BreakStart" type="time" class="form-control mc-num" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">نهاية الاستراحة</label>
+                        <input name="BreakEnd" type="time" class="form-control mc-num" />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-mc-primary w-100">إضافة</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="mc-card overflow-hidden">
+            <div class="p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-color: var(--mc-hairline) !important;">
+                <h5 class="fw-bold mb-0">الجدول الأسبوعي</h5>
+                <form method="get" class="d-flex gap-2">
+                    <select name="doctorId" class="form-select form-select-sm" onchange="this.form.submit()">
+                        @foreach (var d in doctors)
+                        {
+                            <option value="@d.Id" selected="@(d.Id == selectedDoctorId)">د. @d.User.FullName</option>
+                        }
+                    </select>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table mc-table">
+                    <thead>
+                        <tr>
+                            <th>اليوم</th>
+                            <th>من</th>
+                            <th>إلى</th>
+                            <th>الاستراحة</th>
+                            <th>إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@dayNames[h.DayOfWeek]</td>
+                                <td class="mc-num">@Html.FormatTime12(h.StartTime)</td>
+                                <td class="mc-num">@Html.FormatTime12(h.EndTime)</td>
+                                <td class="mc-num">
+                                    @if (h.BreakStart.HasValue && h.BreakEnd.HasValue)
+                                    {
+                                        @Html.FormatTime12(h.BreakStart.Value)<text> - </text>@Html.FormatTime12(h.BreakEnd.Value)
+                                    }
+                                    else
+                                    {
+                                        <text>-</text>
+                                    }
+                                </td>
+                                <td>
+                                    <form asp-action="DeleteWorkingHour" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@h.Id" />
+                                        <input type="hidden" name="doctorId" value="@h.DoctorId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">حذف</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

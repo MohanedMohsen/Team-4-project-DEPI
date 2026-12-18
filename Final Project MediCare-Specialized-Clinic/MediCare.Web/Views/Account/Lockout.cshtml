@@ -1,0 +1,12 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "تم قفل الحساب مؤقتاً";
+}
+<div class="text-center py-3">
+    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:56px;height:56px;background:rgba(201,52,45,0.1);color:var(--mc-danger);">
+        <i class="bi bi-lock fs-3"></i>
+    </div>
+    <h4 class="fw-bold mb-2">تم قفل الحساب مؤقتاً</h4>
+    <p class="small mb-4" style="color: var(--mc-ink-secondary);">تم تجاوز عدد محاولات الدخول الخاطئة. يرجى المحاولة بعد 15 دقيقة.</p>
+    <a asp-action="Login" class="btn btn-mc-primary px-4">العودة للدخول</a>
+</div>

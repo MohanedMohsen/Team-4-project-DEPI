@@ -1,0 +1,12 @@
+@if (TempData["Success"] is string successMsg)
+{
+    <script>document.addEventListener("DOMContentLoaded", () => toastr.success(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(successMsg))));</script>
+}
+@if (TempData["Error"] is string errorMsg)
+{
+    <script>document.addEventListener("DOMContentLoaded", () => toastr.error(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errorMsg))));</script>
+}
+@if (TempData["Warning"] is string warningMsg)
+{
+    <script>document.addEventListener("DOMContentLoaded", () => toastr.warning(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(warningMsg))));</script>
+}

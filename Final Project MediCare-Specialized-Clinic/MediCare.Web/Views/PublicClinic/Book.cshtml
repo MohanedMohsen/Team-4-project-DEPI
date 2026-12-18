@@ -1,0 +1,461 @@
+@model MediCare.Web.Models.PublicBookVm
+@using MediCare.Domain.Entities
+@using MediCare.Domain.Enums
+@{
+    ViewData["Title"] = "حجز موعد أونلاين";
+    var settings = ViewBag.Settings as ClinicSettings;
+    var doctors = ViewBag.Doctors as List<Doctor> ?? new();
+    var services = ViewBag.Services as List<Service> ?? new();
+    var hasDeposit = settings?.DepositEnabled == true;
+}
+
+<section class="mc-book-page">
+    <div class="container">
+        <!-- 1. Premium Healthcare Hero & Guided Steps -->
+        <div class="mc-book-hero mc-enter">
+            <div class="mc-book-eyebrow">
+                <span class="mc-book-eyebrow-dot" aria-hidden="true"></span>
+                <span>@(settings?.ClinicName ?? "MediCare")</span>
+                <span class="opacity-50">•</span>
+                <span data-i18n="book.badge">حجز إلكتروني فوري • بدون حساب</span>
+            </div>
+
+            <h1 class="mc-book-hero-title" data-i18n="book.title">احجز موعدك أونلاين</h1>
+            <p class="mc-book-hero-sub" data-i18n="book.subtitle">
+                اختر الطبيب والخدمة والموعد المناسب، وأكّد الحجز برسالة واتساب واحدة بدون إنشاء حساب.
+            </p>
+
+            <div class="mc-book-steps-bar" aria-label="خطوات الحجز">
+                <div class="mc-book-step-pill active" id="stepPill1">
+                    <span class="mc-book-step-pill-num ap-num">1</span>
+                    <span data-i18n="book.step1_short">بيانات المريض</span>
+                </div>
+                <div class="mc-book-step-pill done" id="stepPill2">
+                    <span class="mc-book-step-pill-num ap-num">2</span>
+                    <span data-i18n="book.step2_short">الطبيب والخدمة</span>
+                </div>
+                <div class="mc-book-step-pill active" id="stepPill3">
+                    <span class="mc-book-step-pill-num ap-num">3</span>
+                    <span data-i18n="book.step3_short">اختيار الموعد</span>
+                </div>
+                @if (hasDeposit)
+                {
+                    <div class="mc-book-step-pill" id="stepPill4">
+                        <span class="mc-book-step-pill-num ap-num">4</span>
+                        <span data-i18n="book.step4_short">سداد العربون</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <form asp-action="Book" method="post" id="pubBookingForm">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-4 py-3 px-4 small mb-4"></div>
+
+            <div class="row g-4 g-xl-5 align-items-start">
+                <!-- 2. Left / Main Guided Form Steps -->
+                <div class="col-lg-8 d-flex flex-column gap-4">
+                    <!-- Step 1: Patient Information -->
+                    <div class="mc-book-card mc-enter">
+                        <div class="mc-book-card-head">
+                            <span class="mc-step-badge ap-num">1</span>
+                            <div>
+                                <h2 class="mc-book-card-title" data-i18n="book.step1_title">بيانات المريض</h2>
+                                <p class="mc-book-card-sub" data-i18n="book.step1_sub">أدخل اسمك ورقم الواتساب لاستلام رسالة تأكيد الحجز.</p>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="PatientName" class="form-label" data-i18n="book.patient_name">الاسم بالكامل</label>
+                                <div class="mc-input-wrap">
+                                    <i class="bi bi-person mc-input-icon" aria-hidden="true"></i>
+                                    <input asp-for="PatientName" id="pubPatientName" class="form-control" data-i18n-placeholder="book.patient_name_ph" placeholder="مثال: أحمد محمد" />
+                                </div>
+                                <span asp-validation-for="PatientName" class="text-danger small d-block mt-1"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Phone" class="form-label" data-i18n="book.phone">رقم الموبايل (واتساب)</label>
+                                <div class="mc-input-wrap">
+                                    <i class="bi bi-whatsapp mc-input-icon" aria-hidden="true"></i>
+                                    <input asp-for="Phone" id="pubPhone" class="form-control mc-num" dir="ltr" inputmode="tel" placeholder="010XXXXXXXX" />
+                                </div>
+                                <span asp-validation-for="Phone" class="text-danger small d-block mt-1"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Doctor, Service & Date -->
+                    <div class="mc-book-card mc-enter">
+                        <div class="mc-book-card-head">
+                            <span class="mc-step-badge ap-num">2</span>
+                            <div>
+                                <h2 class="mc-book-card-title" data-i18n="book.step2_title">الطبيب والخدمة والتاريخ</h2>
+                                <p class="mc-book-card-sub" data-i18n="book.step2_sub">حدد الطبيب المختص ونوع الكشف والتاريخ المناسب لك.</p>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label asp-for="DoctorId" class="form-label" data-i18n="book.doctor">الطبيب</label>
+                                <div class="mc-input-wrap">
+                                    <i class="bi bi-person-badge mc-input-icon" aria-hidden="true"></i>
+                                    <select asp-for="DoctorId" id="pubDoctor" class="form-select">
+                                        @foreach (var d in doctors)
+                                        {
+                                            <option value="@d.Id" data-doc-name="@d.User.FullName" data-doc-spec="@d.Specialty">د. @d.User.FullName (@d.Specialty)</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="ServiceId" class="form-label" data-i18n="book.service">الخدمة الطبية</label>
+                                <div class="mc-input-wrap">
+                                    <i class="bi bi-heart-pulse mc-input-icon" aria-hidden="true"></i>
+                                    <select asp-for="ServiceId" id="pubService" class="form-select">
+                                        @foreach (var s in services)
+                                        {
+                                            <option value="@s.Id" data-name="@s.Name" data-duration="@s.Duration" data-price="@s.Price.ToString("0")">
+                                                @s.Name (@s.Duration د — @s.Price.ToString("0") ج.م)
+                                            </option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" data-i18n="book.date">تاريخ الزيارة</label>
+                                <input type="date" id="pubDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" min="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control mc-num" style="min-height: 50px; border-radius: 13px;" />
+                                <div id="pubDatePreview" class="mc-date-preview"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Available Appointment Times -->
+                    <div class="mc-book-card mc-enter">
+                        <div class="mc-book-card-head">
+                            <span class="mc-step-badge ap-num">3</span>
+                            <div>
+                                <h2 class="mc-book-card-title" data-i18n="book.step3_title">اختر الوقت المتاح</h2>
+                                <p class="mc-book-card-sub" data-i18n="book.step3_sub">اضغط على الموعد المناسب من الفترات المتاحة أدناه.</p>
+                            </div>
+                        </div>
+
+                        <input type="hidden" asp-for="StartAt" id="pubStartAt" />
+
+                        <div class="mc-slots-toolbar">
+                            <span id="pubSlotsCount" class="mc-slots-count"></span>
+                            <div class="mc-slots-legend">
+                                <span class="mc-legend-item"><span class="mc-legend-dot avail"></span> <span data-i18n="book.legend_avail">متاح</span></span>
+                                <span class="mc-legend-item"><span class="mc-legend-dot selected"></span> <span data-i18n="book.legend_selected">مختار</span></span>
+                                <span class="mc-legend-item"><span class="mc-legend-dot unavail"></span> <span data-i18n="book.legend_unavail">غير متاح</span></span>
+                            </div>
+                        </div>
+
+                        <div id="pubSlotsContainer" class="mc-slots-grid"></div>
+                        <span asp-validation-for="StartAt" class="text-danger small d-block mt-3"></span>
+                    </div>
+
+                    @if (hasDeposit)
+                    {
+                        <!-- Step 4: Deposit Payment Method -->
+                        <div class="mc-book-card mc-enter">
+                            <div class="mc-book-card-head">
+                                <span class="mc-step-badge ap-num">4</span>
+                                <div>
+                                    <h2 class="mc-book-card-title">
+                                        <span data-i18n="book.step4_title">طريقة سداد العربون</span>
+                                        (<span class="ap-num">@settings!.DepositPercent.ToString("0")%</span>)
+                                    </h2>
+                                    <p class="mc-book-card-sub" data-i18n="book.step4_sub">اختر وسيلة الدفع المناسبة لتأكيد الحجز.</p>
+                                </div>
+                            </div>
+
+                            <div class="mc-input-wrap" style="max-width: 380px;">
+                                <i class="bi bi-credit-card mc-input-icon" aria-hidden="true"></i>
+                                <select asp-for="DepositMethod" class="form-select">
+                                    <option value="@PaymentMethod.InstaPay">InstaPay</option>
+                                    <option value="@PaymentMethod.VodafoneCash">فودافون كاش</option>
+                                    <option value="@PaymentMethod.BankTransfer">تحويل بنكي</option>
+                                    <option value="@PaymentMethod.Cash">كاش بالعيادة</option>
+                                </select>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- 3. Right / Sticky Premium Booking Summary -->
+                <div class="col-lg-4">
+                    <aside class="mc-summary-panel mc-enter">
+                        <div class="mc-summary-head">
+                            <div class="fw-bold fs-5 mb-1" data-i18n="book.summary_title">ملخص الحجز</div>
+                            <div class="small" style="color: var(--ap-ink-secondary);" data-i18n="book.summary_sub">مراجعة تفاصيل موعدك قبل التسجيل</div>
+                        </div>
+
+                        <div class="mc-summary-rows">
+                            <div class="mc-summary-row">
+                                <span class="mc-summary-label">
+                                    <i class="bi bi-person-badge"></i>
+                                    <span data-i18n="book.sum_doctor">الطبيب</span>
+                                </span>
+                                <strong id="sumDoctor" class="mc-summary-val">-</strong>
+                            </div>
+                            <div class="mc-summary-row">
+                                <span class="mc-summary-label">
+                                    <i class="bi bi-heart-pulse"></i>
+                                    <span data-i18n="book.sum_service">الخدمة</span>
+                                </span>
+                                <strong id="sumService" class="mc-summary-val">-</strong>
+                            </div>
+                            <div class="mc-summary-row">
+                                <span class="mc-summary-label">
+                                    <i class="bi bi-calendar3"></i>
+                                    <span data-i18n="book.sum_date">التاريخ</span>
+                                </span>
+                                <strong id="sumDate" class="mc-summary-val ap-num">-</strong>
+                            </div>
+                            <div class="mc-summary-row align-items-center">
+                                <span class="mc-summary-label">
+                                    <i class="bi bi-clock"></i>
+                                    <span data-i18n="book.sum_time">الموعد</span>
+                                </span>
+                                <span id="sumTime" class="mc-summary-time-pill ap-num" data-i18n="book.sum_pick_time">اختر موعداً</span>
+                            </div>
+                        </div>
+
+                        <div class="mc-summary-total">
+                            <span class="fw-semibold small" style="color: var(--ap-ink-secondary);" data-i18n="book.sum_total">إجمالي التكلفة</span>
+                            <div class="mc-summary-total-price ap-num" id="sumPrice">-</div>
+                        </div>
+
+                        <button type="submit" class="btn btn-ap-primary w-100 mc-book-submit-btn">
+                            <i class="bi bi-check2-circle"></i>
+                            <span data-i18n="book.submit">تسجيل وتأكيد الحجز</span>
+                        </button>
+
+                        <div class="small text-center mt-3" style="color: var(--ap-ink-tertiary);" data-i18n="book.trust_note">
+                            سيتم توجيهك لصفحة التأكيد بكود واتساب فور التسجيل
+                        </div>
+                    </aside>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            let lastSlots = [];
+
+            function getLang() {
+                return window.mcGetLanguage ? window.mcGetLanguage() : "ar";
+            }
+
+            function t(key) {
+                return window.mcT ? window.mcT(key) : key;
+            }
+
+            function localizeSelectOptions() {
+                const tr = window.mcTranslateText || ((s) => s);
+                const lang = getLang();
+
+                const docSel = document.getElementById("pubDoctor");
+                Array.from(docSel.options).forEach((opt) => {
+                    const name = opt.dataset.docName;
+                    const spec = opt.dataset.docSpec;
+                    if (!name) return;
+                    opt.textContent = lang === "en"
+                        ? `Dr. ${tr(name)} (${tr(spec)})`
+                        : `د. ${name} (${spec})`;
+                });
+
+                const srvSel = document.getElementById("pubService");
+                Array.from(srvSel.options).forEach((opt) => {
+                    const name = opt.dataset.name;
+                    const dur = opt.dataset.duration;
+                    const price = opt.dataset.price;
+                    if (!name) return;
+                    if (lang === "en") {
+                        opt.textContent = `${tr(name)} (${dur} min — EGP ${price})`;
+                    } else {
+                        const durFmt = window.mcFormatNumber ? window.mcFormatNumber(dur) : dur;
+                        const prFmt = window.mcFormatNumber ? window.mcFormatNumber(price) : price;
+                        opt.textContent = `${name} (${durFmt} د — ${prFmt} ج.م)`;
+                    }
+                });
+            }
+
+            function updateStepIndicators() {
+                const nameOk = (document.getElementById("pubPatientName").value || "").trim().length > 1;
+                const phoneOk = (document.getElementById("pubPhone").value || "").trim().length >= 8;
+                const slotOk = Boolean(document.getElementById("pubStartAt").value);
+
+                const p1 = document.getElementById("stepPill1");
+                const p3 = document.getElementById("stepPill3");
+                if (p1) {
+                    p1.classList.toggle("done", nameOk && phoneOk);
+                    p1.classList.toggle("active", !(nameOk && phoneOk));
+                }
+                if (p3) {
+                    p3.classList.toggle("done", slotOk);
+                    p3.classList.toggle("active", !slotOk);
+                }
+            }
+
+            function syncBookingSummary() {
+                localizeSelectOptions();
+                const tr = window.mcTranslateText || ((s) => s);
+                const docSel = document.getElementById("pubDoctor");
+                const srvSel = document.getElementById("pubService");
+                const dateVal = document.getElementById("pubDate").value;
+
+                const docOpt = docSel.selectedOptions[0];
+                const docName = docOpt?.dataset.docName;
+                const docSpec = docOpt?.dataset.docSpec;
+                const lang = getLang();
+                const docText = docName
+                    ? (lang === "en" ? `Dr. ${tr(docName)} (${tr(docSpec)})` : `د. ${docName} (${docSpec})`)
+                    : (docOpt?.textContent || "-");
+
+                const srvOpt = srvSel.selectedOptions[0];
+                const rawSrvName = srvOpt?.dataset.name || srvOpt?.textContent || "-";
+                const srvName = lang === "en" ? tr(rawSrvName) : rawSrvName;
+                const srvDur = srvOpt?.dataset.duration;
+                const durLabel = srvDur
+                    ? (lang === "en" ? `${srvDur} min` : `${window.mcFormatNumber ? window.mcFormatNumber(srvDur) : srvDur} دقيقة`)
+                    : "";
+                const srvDisplay = durLabel ? `${srvName} (${durLabel})` : srvName;
+
+                const formattedDate = window.mcFormatDate ? window.mcFormatDate(dateVal) : (dateVal || "-");
+                const formattedPrice = (srvOpt?.dataset.price && window.mcFormatPrice)
+                    ? window.mcFormatPrice(srvOpt.dataset.price)
+                    : (srvOpt?.dataset.price ? `${srvOpt.dataset.price} ج.م` : "-");
+
+                document.getElementById("sumDoctor").textContent = docText;
+                document.getElementById("sumService").textContent = srvDisplay;
+                document.getElementById("sumDate").textContent = formattedDate;
+                document.getElementById("pubDatePreview").textContent = formattedDate;
+                document.getElementById("sumPrice").textContent = formattedPrice;
+
+                // Update selected time label if a slot is already picked
+                const selectedStartAt = document.getElementById("pubStartAt").value;
+                const sumTimeEl = document.getElementById("sumTime");
+                if (selectedStartAt) {
+                    const formattedTime = window.mcFormatTime12 ? window.mcFormatTime12(selectedStartAt) : selectedStartAt;
+                    sumTimeEl.textContent = formattedTime;
+                    sumTimeEl.classList.add("selected");
+                } else {
+                    sumTimeEl.textContent = t("book.sum_pick_time");
+                    sumTimeEl.classList.remove("selected");
+                }
+
+                updateStepIndicators();
+            }
+
+            function renderSlots(slots) {
+                const box = document.getElementById("pubSlotsContainer");
+                const countEl = document.getElementById("pubSlotsCount");
+                const selectedVal = document.getElementById("pubStartAt").value;
+                box.innerHTML = "";
+
+                const available = slots.filter(s => s.isAvailable);
+                const availCountText = window.mcFormatNumber ? window.mcFormatNumber(available.length) : available.length;
+                countEl.textContent = getLang() === "en"
+                    ? `${availCountText} available slots`
+                    : `${availCountText} مواعيد متاحة`;
+
+                if (!slots.length || !available.length) {
+                    box.innerHTML = `<div class="mc-slots-empty"><i class="bi bi-calendar-x fs-4 d-block mb-2"></i><span>${t("book.slots_empty")}</span></div>`;
+                    return;
+                }
+
+                slots.forEach(s => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    const isSelected = selectedVal && selectedVal === s.startAt;
+                    btn.className = "mc-slot-card" + (isSelected ? " active" : "");
+                    btn.disabled = !s.isAvailable;
+
+                    const formatted = window.mcFormatTime12 ? window.mcFormatTime12(s.startAt) : s.label;
+                    const statusText = !s.isAvailable
+                        ? t("book.slot_booked")
+                        : (isSelected ? t("book.slot_selected") : t("book.slot_avail"));
+
+                    btn.innerHTML = `
+                        <span class="mc-slot-time ap-num">${formatted}</span>
+                        <span class="mc-slot-status">${statusText}</span>
+                    `;
+
+                    btn.onclick = () => {
+                        document.querySelectorAll(".mc-slot-card").forEach(b => {
+                            b.classList.remove("active");
+                            const st = b.querySelector(".mc-slot-status");
+                            if (st && !b.disabled) st.textContent = t("book.slot_avail");
+                        });
+                        btn.classList.add("active");
+                        const st = btn.querySelector(".mc-slot-status");
+                        if (st) st.textContent = t("book.slot_selected");
+
+                        document.getElementById("pubStartAt").value = s.startAt;
+                        const sumTimeEl = document.getElementById("sumTime");
+                        sumTimeEl.textContent = formatted;
+                        sumTimeEl.classList.add("selected");
+                        updateStepIndicators();
+                    };
+
+                    box.appendChild(btn);
+                });
+            }
+
+            async function loadPublicSlots() {
+                syncBookingSummary();
+                const docId = document.getElementById("pubDoctor").value;
+                const srvId = document.getElementById("pubService").value;
+                const date = document.getElementById("pubDate").value;
+                const box = document.getElementById("pubSlotsContainer");
+                const countEl = document.getElementById("pubSlotsCount");
+
+                document.getElementById("pubStartAt").value = "";
+                const sumTimeEl = document.getElementById("sumTime");
+                sumTimeEl.textContent = t("book.sum_pick_time");
+                sumTimeEl.classList.remove("selected");
+                countEl.textContent = t("book.slots_loading");
+                updateStepIndicators();
+
+                box.innerHTML = Array.from({ length: 8 })
+                    .map(() => '<div class="mc-slot-skeleton" aria-hidden="true"></div>')
+                    .join("");
+
+                try {
+                    const res = await fetch(`/api/slots?doctorId=${docId}&date=${date}&serviceId=${srvId}`);
+                    const slots = await res.json();
+                    lastSlots = Array.isArray(slots) ? slots : [];
+                    renderSlots(lastSlots);
+                } catch (err) {
+                    lastSlots = [];
+                    renderSlots([]);
+                }
+            }
+
+            document.getElementById("pubDoctor").addEventListener("change", loadPublicSlots);
+            document.getElementById("pubService").addEventListener("change", loadPublicSlots);
+            document.getElementById("pubDate").addEventListener("change", loadPublicSlots);
+            document.getElementById("pubPatientName").addEventListener("input", updateStepIndicators);
+            document.getElementById("pubPhone").addEventListener("input", updateStepIndicators);
+
+            window.addEventListener("mc:languagechange", () => {
+                syncBookingSummary();
+                if (lastSlots.length) {
+                    renderSlots(lastSlots);
+                } else {
+                    const box = document.getElementById("pubSlotsContainer");
+                    if (box.querySelector(".mc-slots-empty")) {
+                        renderSlots([]);
+                    }
+                }
+            });
+
+            loadPublicSlots();
+        })();
+    </script>
+}

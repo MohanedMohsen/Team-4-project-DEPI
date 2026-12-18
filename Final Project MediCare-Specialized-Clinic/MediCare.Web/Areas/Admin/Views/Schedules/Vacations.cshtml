@@ -1,0 +1,99 @@
+@model List<TimeOff>
+@{
+    ViewData["Title"] = "إجازات الأطباء (TimeOff)";
+    var doctors = ViewBag.Doctors as List<Doctor> ?? new();
+    var conflicts = ViewBag.Conflicts as List<Appointment>;
+    var pending = ViewBag.PendingTimeOff as TimeOffVm;
+}
+
+@if (conflicts is not null && conflicts.Count > 0 && pending is not null)
+{
+    <div class="alert alert-warning border-warning rounded-4 p-4 mb-4">
+        <h5 class="fw-bold text-warning-emphasis"><i class="bi bi-exclamation-triangle-fill ms-2"></i>تحذير: يوجد @conflicts.Count مواعيد محجوزة متعارضة مع هذه الإجازة!</h5>
+        <ul class="mb-3">
+            @foreach (var c in conflicts)
+            {
+                <li>@c.Patient.FullName (<span dir="ltr">@c.Patient.Phone</span>) — @Html.FormatDateTime12(c.StartAt)</li>
+            }
+        </ul>
+        <form asp-action="AddVacation" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="DoctorId" value="@pending.DoctorId" />
+            <input type="hidden" name="FromDate" value="@pending.FromDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="ToDate" value="@pending.ToDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="Reason" value="@pending.Reason" />
+            <input type="hidden" name="ForceCreate" value="true" />
+            <button type="submit" class="btn btn-warning fw-bold">تأكيد تسجيل الإجازة رغم التعارض</button>
+        </form>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="mc-card p-4">
+            <h5 class="fw-bold mb-1">تسجيل إجازة</h5>
+            <p class="small mb-3" style="color: var(--mc-ink-secondary);">تعطيل الحجز للطبيب خلال فترة محددة</p>
+            <form asp-action="AddVacation" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label">الطبيب</label>
+                    <select name="DoctorId" class="form-select">
+                        @foreach (var d in doctors)
+                        {
+                            <option value="@d.Id">د. @d.User.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">من تاريخ</label>
+                    <input name="FromDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control mc-num" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">إلى تاريخ</label>
+                    <input name="ToDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control mc-num" required />
+                </div>
+                <div class="mb-4">
+                    <label class="form-label">السبب</label>
+                    <input name="Reason" class="form-control" placeholder="إجازة اعتيادية / مؤتمر" />
+                </div>
+                <button type="submit" class="btn btn-mc-primary w-100">تسجيل الإجازة</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="mc-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table mc-table">
+                    <thead>
+                        <tr>
+                            <th>الطبيب</th>
+                            <th>من</th>
+                            <th>إلى</th>
+                            <th>السبب</th>
+                            <th>إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">د. @v.Doctor.User.FullName</td>
+                                <td class="mc-num">@v.FromDate.ToString("yyyy/MM/dd")</td>
+                                <td class="mc-num">@v.ToDate.ToString("yyyy/MM/dd")</td>
+                                <td>@v.Reason</td>
+                                <td>
+                                    <form asp-action="DeleteVacation" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@v.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">حذف</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
